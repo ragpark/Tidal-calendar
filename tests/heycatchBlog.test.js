@@ -163,3 +163,29 @@ test('429 is retried once after Retry-After', async () => {
   assert.equal((await blog.listArticles()).length, 1);
   assert.equal(n, 2);
 });
+
+test('the autumn lay-up article is re-issued while the stored body still carries the original standfirst', async () => {
+  const { applyArticleOverrides } = await import('../src/blog/overrides.js');
+  const slug = 'batten-down-autumn-boat-maintenance-for-the-winter-ahead';
+  const original = '<header><h1>Batten Down</h1><p>The sea is warmer than it has ever been, and your hull has had five months of the best growing conditions in living memory.</p></header><p>There is a particular kind of quiet…</p>';
+  const out = applyArticleOverrides(slug, original);
+  assert.notEqual(out, original);
+  assert.doesNotMatch(out, /<h1/, 'the page supplies the only h1');
+  assert.match(out, /^<p class="standfirst"/, 'opens with the direct answer');
+  const opening = out.match(/<p class="standfirst"[^>]*>([^<]+)<\/p>/)[1].trim().split(/\s+/).length;
+  assert.ok(opening >= 40 && opening <= 60, `opening paragraph is ${opening} words`);
+  assert.ok((out.match(/<h2[^>]*>[^<]*\?<\/h2>/g) || []).length >= 5, 'several subheadings are questions');
+  assert.match(out, /<section class="article-sources"/, 'sources sit in the body, not a footer');
+  assert.doesNotMatch(out, /<footer/);
+  const hosts = new Set((out.match(/href="https:\/\/[^"]+/g) || []).map((h) => new URL(h.slice(6)).hostname));
+  assert.ok(hosts.size >= 2, 'cites at least two independent sources');
+  const text = out.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z"“])/).map((s) => s.trim().split(/\s+/).length).filter((n) => n > 1);
+  const avg = sentences.reduce((a, b) => a + b, 0) / sentences.length;
+  assert.ok(avg >= 10 && avg <= 25, `average sentence length ${avg.toFixed(1)}`);
+  assert.ok(text.split(' ').length > 800, 'well over 800 words');
+
+  // Edited at source (marker gone): the stored body is served as-is.
+  const edited = '<p>Rewritten by the owner.</p>';
+  assert.equal(applyArticleOverrides(slug, edited), edited);
+});

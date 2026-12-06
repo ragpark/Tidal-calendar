@@ -8,8 +8,9 @@
 // content and real links.
 
 import { SEED_STATIONS, normalizeStationList } from './stations.js';
-import { SITE_NAME, SITE_ORIGIN, normalizePathname, parseRoute, pathForPage, stationPath } from './routes.js';
-import { CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, OPERATOR, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
+import { SITE_NAME, SITE_ORIGIN, normalizePathname, parseRoute, pathForPage, slugify, stationPath } from './routes.js';
+import { CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, OPERATOR, ORGANIZATION, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
+import { createImageProbe, decorateArticleImages } from './imageMeta.js';
 
 const DEFAULT_DESCRIPTION = 'Find the best tide windows to scrub your boat. UK tide times for every Admiralty station, a monthly tide calendar and a boat scrubbing day planner built for UK boat owners.';
 const SOCIAL_IMAGE = `${SITE_ORIGIN}/social-card.svg`;
@@ -90,8 +91,26 @@ const createTtlCache = () => {
  * @param {() => Promise<any[]>} deps.fetchBlogPosts  resolves to blog posts [{slug,title,excerpt,contentHtml,publishedAt,updatedAt,coverImageUrl}]
  * @param {string} deps.template  index.html template containing <!--SEO_HEAD--> and <!--SEO_BODY--> markers
  */
-export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPosts, fetchBlogPost = null, template, logger = console }) => {
+export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPosts, fetchBlogPost = null, template, logger = console, imageProbe = null, imageRoot = null }) => {
   const cache = createTtlCache();
+  const probe = imageProbe || createImageProbe({ localRoot: imageRoot, logger });
+
+  // Titles render at 30-60 characters, with the " | BoatScrubCalendar" suffix where it fits. Candidates
+  // are tried in order: the first that fits with the suffix wins, then the first that fits on its own.
+  // Nothing is cut silently: an over-long title is logged so it can be shortened at source.
+  const TITLE_SUFFIX = ` | ${SITE_NAME}`;
+  const pageTitle = (candidates, { source = '' } = {}) => {
+    const list = (Array.isArray(candidates) ? candidates : [candidates]).map((c) => String(c || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    for (const own of list) {
+      const full = `${own}${TITLE_SUFFIX}`;
+      if (full.length >= 30 && full.length <= 60) return full;
+    }
+    for (const own of list) if (own.length >= 30 && own.length <= 60) return own;
+    const first = list[0] || SITE_NAME;
+    if (first.length < 30) return `${first}${TITLE_SUFFIX}`;
+    logger.warn(`SEO: title is ${first.length} characters, over the 60-character limit${source ? ` (${source})` : ''}: "${first}"`);
+    return first;
+  };
   const STATIONS_TTL = 24 * 60 * 60 * 1000;
   const EVENTS_TTL = 6 * 60 * 60 * 1000;
   const BLOG_TTL = 5 * 60 * 1000;
@@ -182,9 +201,9 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   const chrome = (inner, { active = '/', brandAsHeading = true, showBlogLink = true } = {}) => `
 <div class="prerender">
   <header class="pr-header">
-    <p class="pr-kicker">For UK boat owners</p>
+    <p class="pr-kicker">For UK boat owners.</p>
     ${brandAsHeading ? '<h1 class="pr-brand"><a href="/">Scrubbing off Calendar</a></h1>' : '<p class="pr-brand"><a href="/">Scrubbing off Calendar</a></p>'}
-    <p class="pr-tagline">Monthly view • Harmonic predictions • Boat scrubbing day finder</p>
+    <p class="pr-tagline">Monthly view, harmonic predictions and a boat scrubbing day finder.</p>
     <nav class="pr-nav" aria-label="Primary">
       ${NAV_LINKS.filter(([href]) => showBlogLink || href !== '/blog').map(([href, label]) => `<a href="${href}"${href === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
     </nav>
@@ -194,7 +213,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     <p>Tide data from the <a href="https://admiraltyapi.portal.azure-api.net" rel="noopener noreferrer">UK Hydrographic Office</a>. Extended predictions use harmonic algorithms (M2/S2 constituents).</p>
     <p><a href="/tides">All UK tide stations</a> · <a href="/blog">Blog</a> · <a href="/about">Plans and pricing</a> · <a href="/about#who-runs-this">Who runs this</a> · <a href="/datasets/">Open datasets</a> · <a href="/llms.txt">llms.txt</a></p>
     <p>Compare: <a href="/vs/easytide">BoatScrubCalendar vs EasyTide</a> · <a href="/vs/neaps">BoatScrubCalendar vs Neaps</a></p>
-    <p>© Crown Copyright. Times shown in UK local time. Heights in metres above Chart Datum. Predictions beyond 7 days are estimates and are not a substitute for official navigational publications.</p>
+    <p>© Crown Copyright. Times shown in UK local time. Heights in metres above Chart Datum. Predictions beyond 7 days are estimates. They are not a substitute for official navigational publications.</p>
   </footer>
 </div>`;
 
@@ -204,12 +223,36 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE_ORIGIN}${url}` })),
   });
 
+  // The business behind the site. One node, one spelling of the name, referenced by @id from every
+  // publisher field and emitted on every page so the brand here and the brand elsewhere are one entity.
+  const ORG_ID = `${SITE_ORIGIN}/#organization`;
   const organization = {
     '@type': 'Organization',
+    '@id': ORG_ID,
     name: SITE_NAME,
     url: `${SITE_ORIGIN}/`,
-    logo: SOCIAL_IMAGE,
+    logo: { '@type': 'ImageObject', url: SOCIAL_IMAGE },
+    email: CONTACT_EMAIL,
+    ...(ORGANIZATION.sameAs.length ? { sameAs: ORGANIZATION.sameAs } : {}),
   };
+  const organizationLd = () => jsonLd({ '@context': 'https://schema.org', ...organization });
+
+  // The author of the site's own articles: a Person with a page on this site and profile links, so a
+  // byline attaches to someone a machine can look up. Nothing renders until OPERATOR.name is set.
+  const authorSlug = OPERATOR.name ? slugify(OPERATOR.slug || OPERATOR.name) : null;
+  const authorPath = authorSlug ? `/author/${authorSlug}` : null;
+  const person = authorPath ? {
+    '@type': 'Person',
+    '@id': `${SITE_ORIGIN}${authorPath}#person`,
+    name: OPERATOR.name,
+    url: `${SITE_ORIGIN}${authorPath}`,
+    ...(OPERATOR.role ? { jobTitle: OPERATOR.role } : {}),
+    ...(OPERATOR.story ? { description: OPERATOR.story } : {}),
+    ...(OPERATOR.photoUrl ? { image: OPERATOR.photoUrl } : {}),
+    ...(OPERATOR.email ? { email: OPERATOR.email } : {}),
+    worksFor: { '@id': ORG_ID },
+    ...(OPERATOR.sameAs.length ? { sameAs: OPERATOR.sameAs } : {}),
+  } : null;
 
   // -------------------------------------------------------------------------
   // Shared content blocks
@@ -233,7 +276,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
 <section class="pr-who" id="who-runs-this">
   <h2>Who runs this</h2>
   ${OPERATOR.photoUrl ? `<img src="${escapeHtml(OPERATOR.photoUrl)}" alt="${escapeHtml(OPERATOR.name || 'The person who runs BoatScrubCalendar')}" width="96" height="96" loading="lazy">` : ''}
-  ${OPERATOR.name ? `<p><strong>${escapeHtml(OPERATOR.name)}</strong></p>` : ''}
+  ${OPERATOR.name ? `<p><strong>${authorPath ? `<a href="${authorPath}" rel="author">${escapeHtml(OPERATOR.name)}</a>` : escapeHtml(OPERATOR.name)}</strong>${OPERATOR.role ? `, ${escapeHtml(OPERATOR.role)}` : ''}</p>` : ''}
   ${OPERATOR.story ? `<p>${escapeHtml(OPERATOR.story)}</p>` : ''}
   <p>BoatScrubCalendar is an independent UK site, not part of the UK Hydrographic Office. Tide data is licensed from the Admiralty Tidal API and shown with Crown Copyright. Payments are handled by ${escapeHtml(PRICING.paymentProcessor)}; we never see your card details.</p>
   <p>Questions, data corrections or a club enquiry: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. Emails are read by the person who builds and runs the site.</p>
@@ -278,7 +321,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     const body = chrome(`
       <section class="pr-hero">
         <h2>Boat scrubbing tide calendar for the UK</h2>
-        <p>Find the best tide windows to scrub your boat in minutes. BoatScrubCalendar combines UK Admiralty tide predictions with a simple monthly planner that highlights mornings when high water falls between 06:30 and 09:00, the classic window for drying out on a scrubbing grid or posts.</p>
+        <p>Find the best tide windows to scrub your boat in minutes. BoatScrubCalendar combines UK Admiralty tide predictions with a simple monthly planner. The planner highlights mornings when high water falls between 06:30 and 09:00, the classic window for drying out on a scrubbing grid or posts.</p>
         <p><a class="pr-cta" href="/tides">Choose your tide station</a></p>
         ${productFigure({ eager: true })}
       </section>
@@ -286,9 +329,9 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         <h2>How the scrubbing day planner works</h2>
         <ul>
           <li><strong>Monthly tide calendar.</strong> High and low water times and heights for every day of the month at your home port.</li>
-          <li><strong>Scrubbing day finder.</strong> Days with a morning high water inside your preferred window are flagged, so you can float on, dry out and scrub before the afternoon flood.</li>
-          <li><strong>Official data plus harmonic predictions.</strong> The next 7 days use official UK Hydrographic Office tidal events; later dates use M2/S2 harmonic estimates, with year-long Admiralty data for subscribers.</li>
-          <li><strong>Club booking and reminders.</strong> Sailing clubs publish their scrub windows against the real tide and members book them online, instead of asking by email and waiting on the clubhouse diary. Members also get maintenance reminders by email.</li>
+          <li><strong>Scrubbing day finder.</strong> Days with a morning high water inside your preferred window are flagged. You can float on, dry out and scrub before the afternoon flood.</li>
+          <li><strong>Official data plus harmonic predictions.</strong> The next 7 days use official UK Hydrographic Office tidal events. Later dates use M2/S2 harmonic estimates, with year-long Admiralty data for subscribers.</li>
+          <li><strong>Club booking and reminders.</strong> Sailing clubs publish their scrub windows against the real tide and members book them online. Nobody has to ask by email and wait on the clubhouse diary. Members also get maintenance reminders by email.</li>
         </ul>
         <p>Free for the next 7 days of official tides and the planner. ${escapeHtml(PRICING.priceLabel)} for the full year of official data. <a href="/about">See plans and pricing</a>.</p>
       </section>
@@ -302,19 +345,19 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <section>
         <h2>Frequently asked questions</h2>
         <h3>What is the best tide for scrubbing a boat?</h3>
-        <p>Most owners want a high water around 06:30 to 09:00 so the boat can be put on the grid or posts at the top of the tide, dry out through the morning ebb and be scrubbed and antifouled before the flood returns in the afternoon. Spring tides give more time and a bigger drop.</p>
+        <p>Most owners want a high water around 06:30 to 09:00. The boat goes on the grid or posts at the top of the tide and dries out through the morning ebb. It is scrubbed and antifouled before the flood returns in the afternoon. Spring tides give more time and a bigger drop.</p>
         <h3>Is the tide data official?</h3>
         <p>The first 7 days come directly from the UK Hydrographic Office Admiralty Tidal API. Beyond that the calendar shows harmonic estimates, clearly marked as approximate. Subscribers get official Admiralty predictions for the whole year.</p>
         <h3>Which ports are covered?</h3>
         <p>Every standard and secondary port in the Admiralty UK station list, from Aberdeen to Plymouth. See the <a href="/tides">full station index</a>.</p>
         <h3>What does it cost?</h3>
-        <p>The 7-day official tide view, the monthly harmonic calendar and the scrubbing day finder are free, with no card and no sign-in. A subscription is ${escapeHtml(PRICING.priceLabel)}, billed once, for official Admiralty predictions across the whole year and a PDF tide booklet. Cancel any time. <a href="/about">Plans and pricing</a>.</p>
+        <p>The 7-day official tide view, the monthly harmonic calendar and the scrubbing day finder are free, with no card and no sign-in. A subscription is ${escapeHtml(PRICING.priceLabel)}, billed once. It buys official Admiralty predictions across the whole year and a PDF tide booklet. Cancel any time. <a href="/about">Plans and pricing</a>.</p>
         <h3>How is this different from EasyTide or Neaps?</h3>
-        <p>EasyTide is a 7-day tide lookup; Neaps is a per-port day planner billed monthly. BoatScrubCalendar is a scrubbing planner with a monthly calendar, flagged scrubbing mornings and club booking, on one yearly subscription. Read <a href="/vs/easytide">BoatScrubCalendar vs EasyTide</a> and <a href="/vs/neaps">BoatScrubCalendar vs Neaps</a>.</p>
+        <p>EasyTide is a 7-day tide lookup. Neaps is a per-port day planner billed monthly. BoatScrubCalendar is a scrubbing planner with a monthly calendar, flagged scrubbing mornings and club booking, on one yearly subscription. Read <a href="/vs/easytide">BoatScrubCalendar vs EasyTide</a> and <a href="/vs/neaps">BoatScrubCalendar vs Neaps</a>.</p>
       </section>`, { active: '/' });
 
     return {
-      title: 'Boat Scrubbing Tide Calendar UK | BoatScrubCalendar',
+      title: pageTitle('Boat Scrubbing Tide Calendar UK'),
       description: DEFAULT_DESCRIPTION,
       canonicalPath: '/',
       body,
@@ -373,7 +416,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <p>Tide times, high and low water heights and boat scrubbing days for ${stations.length} UK Hydrographic Office tide stations. Pick your home port to open its monthly tide calendar and scrubbing day planner.</p>
       ${sections}`, { active: '/tides' });
     return {
-      title: `UK Tide Stations A–Z: Tide Times for ${stations.length} Ports | ${SITE_NAME}`,
+      title: pageTitle([`UK Tide Stations A–Z: ${stations.length} Ports`, 'UK Tide Stations A–Z']),
       description: `Tide times and boat scrubbing days for ${stations.length} UK Admiralty tide stations in England, Scotland, Wales, Northern Ireland and the Channel Islands.`,
       canonicalPath: '/tides',
       body,
@@ -400,36 +443,36 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     const hasCoords = Number.isFinite(station.lat) && Number.isFinite(station.lon);
 
     const table = days.length
-      ? `<table class="pr-table"><caption>Next 7 days of tidal events at ${escapeHtml(station.name)} (UK local time, heights in metres above Chart Datum)</caption>
+      ? `<table class="pr-table"><caption>Next 7 days of tidal events at ${escapeHtml(station.name)}. UK local time, heights in metres above Chart Datum.</caption>
 <thead><tr><th scope="col">Day</th><th scope="col">Tidal events</th><th scope="col">Scrubbing morning?</th></tr></thead>
 <tbody>${days.map((d) => `<tr><th scope="row">${escapeHtml(d.label)}</th><td>${d.events.map((e) => `<span class="pr-event${e.inWindow ? ' pr-hit' : ''}">${e.type} ${e.time}${Number.isFinite(e.height) ? ` (${e.height.toFixed(1)} m)` : ''}</span>`).join(' ')}</td><td>${d.scrubbable ? '✅ Yes' : '—'}</td></tr>`).join('')}</tbody></table>`
-      : `<p>Live tide times for ${escapeHtml(station.name)} load in the interactive calendar. Open the calendar to see the next 7 days of official Admiralty predictions and a full month of harmonic estimates.</p>`;
+      : `<p>Live tide times for ${escapeHtml(station.name)} load in the interactive calendar. Open the calendar to see the next 7 days of official Admiralty predictions. It also shows a full month of harmonic estimates.</p>`;
 
     const scrubSummary = days.length
       ? (scrubDays.length
-        ? `<p>${scrubDays.length === 1 ? 'One morning' : `${scrubDays.length} mornings`} in the next 7 days ${scrubDays.length === 1 ? 'has' : 'have'} a high water between 06:30 and 09:00, the ideal window to put a boat on the scrubbing grid or posts: ${scrubDays.map((d) => `<strong>${escapeHtml(d.label)}</strong>`).join(', ')}.</p>`
+        ? `<p>${scrubDays.length === 1 ? 'One morning' : `${scrubDays.length} mornings`} in the next 7 days ${scrubDays.length === 1 ? 'has' : 'have'} a high water between 06:30 and 09:00: ${scrubDays.map((d) => `<strong>${escapeHtml(d.label)}</strong>`).join(', ')}. That is the ideal window to put a boat on the scrubbing grid or posts.</p>`
         : '<p>No high water falls between 06:30 and 09:00 in the next 7 days. The monthly calendar shows the next suitable scrubbing mornings.</p>')
       : '';
 
     const body = chrome(`
       <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/tides">Tide stations</a> › <span>${escapeHtml(station.name)}</span></nav>
       <h2>${escapeHtml(station.name)} tide times and boat scrubbing days</h2>
-      <p>${escapeHtml(station.name)} is a UK Hydrographic Office tide station in ${escapeHtml(station.country)}${hasCoords ? ` at ${station.lat.toFixed(3)}°, ${station.lon.toFixed(3)}°` : ''}. This page lists the next 7 days of official Admiralty high and low water predictions and flags the mornings when high water falls in the 06:30 to 09:00 scrubbing window. The interactive calendar extends this to a full month with harmonic predictions.</p>
+      <p>${escapeHtml(station.name)} is a UK Hydrographic Office tide station in ${escapeHtml(station.country)}${hasCoords ? ` at ${station.lat.toFixed(3)}°, ${station.lon.toFixed(3)}°` : ''}. This page lists the next 7 days of official Admiralty high and low water predictions. It flags the mornings when high water falls in the 06:30 to 09:00 scrubbing window. The interactive calendar extends this to a full month with harmonic predictions.</p>
       ${scrubSummary}
       ${table}
       <p><a class="pr-cta" href="${path}">Open the ${escapeHtml(station.name)} monthly calendar</a></p>
       <section>
-        <h3>Planning a scrub at ${escapeHtml(station.name)}</h3>
+        <h3>When is the best time to scrub a boat at ${escapeHtml(station.name)}?</h3>
+        <p>Pick a morning with a high water between 06:30 and 09:00, ideally on a spring tide. The boat dries out through the morning and refloats on the afternoon flood.</p>
         <ul>
-          <li>Aim for a high water between 06:30 and 09:00 so the boat dries out through the morning and refloats on the afternoon flood.</li>
           <li>Spring tides (around new and full moon) give a larger range and more working time on the grid.</li>
-          <li>Check the height of high water against the depth of your grid or posts; neap tides may not float a deep-keeled yacht on.</li>
+          <li>Check the height of high water against the depth of your grid or posts. Neap tides may not float a deep-keeled yacht on.</li>
           <li>Predictions beyond 7 days are harmonic estimates. Confirm dates against official tide tables before committing a crane or grid booking.</li>
         </ul>
       </section>`, { active: '/tides' });
 
     return {
-      title: `${station.name} Tide Times & Boat Scrubbing Days | ${SITE_NAME}`,
+      title: pageTitle([`${station.name} Tide Times & Scrubbing Days`, `${station.name} Tide Times & Scrub Days`, `${station.name} Tide Times`], { source: path }),
       description: truncate(`${station.name} tide times: high and low water for the next 7 days from UK Admiralty data, plus the best mornings to scrub your boat at ${station.name}, ${station.country}. Monthly tide calendar and scrubbing day planner.`),
       canonicalPath: path,
       body,
@@ -470,8 +513,11 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     return `${londonDate.format(d)} ${d.getFullYear()}`;
   };
 
-  const postMeta = (p) => {
+  const isOwnArticle = (p) => p.source !== 'heycatch';
+
+  const postMeta = (p, { byline = false } = {}) => {
     const parts = [];
+    if (byline && person && isOwnArticle(p)) parts.push(`<span>By <a href="${authorPath}" rel="author">${escapeHtml(person.name)}</a></span>`);
     if (p.publishedAt) parts.push(`<time datetime="${escapeHtml(new Date(p.publishedAt).toISOString())}">${escapeHtml(formatPostDate(p.publishedAt))}</time>`);
     if (p.readTime) parts.push(`<span>${p.readTime} min read</span>`);
     return parts.join(' · ');
@@ -486,7 +532,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         ? `<ul class="pr-posts">${posts.map((p) => `<li><article><h3><a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h3><p class="pr-post-meta">${postMeta(p)}</p></article></li>`).join('')}</ul>`
         : '<p>No articles yet.</p>'}`, { active: '/blog' });
     return {
-      title: `Boat Maintenance & Tide Planning Blog | ${SITE_NAME}`,
+      title: pageTitle(['Boat Maintenance & Tide Planning Blog', 'Boat Maintenance Blog']),
       description: 'Guides on boat scrubbing, antifouling, spring and neap tides and seasonal yacht maintenance for UK boat owners.',
       canonicalPath: '/blog',
       body,
@@ -498,7 +544,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
           name: `${SITE_NAME} blog`,
           url: `${SITE_ORIGIN}/blog`,
           inLanguage: 'en-GB',
-          publisher: organization,
+          publisher: { '@id': ORG_ID },
           blogPost: posts.slice(0, 20).map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${SITE_ORIGIN}/blog/${p.slug}`, datePublished: p.publishedAt || undefined })),
         }),
       ],
@@ -520,15 +566,18 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       ? (post.metaDescription || DEFAULT_DESCRIPTION)
       : truncate(post.excerpt || post.contentHtml?.replace(/<[^>]+>/g, ' ') || DEFAULT_DESCRIPTION);
 
+    // Every image carries width/height (probed once, cached) and a WebP source where the CDN offers one.
+    const cover = post.coverImageUrl ? `<img src="${escapeHtml(post.coverImageUrl)}" alt="${escapeHtml(post.coverImageAlt || `Cover photo for the article “${post.title}”`)}" />` : '';
+    const media = await decorateArticleImages(`${cover}\n        ${post.contentHtml || ''}`, probe);
+
     const body = chrome(`
       <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/blog">Blog</a> › <span>${escapeHtml(post.title)}</span></nav>
       <article class="pr-article"${wrapperAttrs}>
         <header>
           <h1 class="pr-article-title">${escapeHtml(post.title)}</h1>
-          <p class="pr-post-meta">${postMeta(post)}</p>
+          <p class="pr-post-meta">${postMeta(post, { byline: true })}</p>
         </header>
-        ${post.coverImageUrl ? `<img src="${escapeHtml(post.coverImageUrl)}" alt="${escapeHtml(post.coverImageAlt || `Cover photo for the article “${post.title}”`)}" loading="lazy" />` : ''}
-        ${post.contentHtml || ''}
+        ${media}
       </article>`, { active: '/blog', brandAsHeading: false });
 
     // JSON-LD: HeyCatch supplies its own object; make sure it names the canonical URL.
@@ -551,13 +600,13 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         image: post.coverImageUrl || SOCIAL_IMAGE,
         datePublished: published ? published.toISOString() : undefined,
         dateModified: modified ? modified.toISOString() : undefined,
-        author: { '@type': 'Organization', name: SITE_NAME },
-        publisher: organization,
+        author: person || { '@id': ORG_ID },
+        publisher: { '@id': ORG_ID },
       };
     }
 
     return {
-      title: isHeyCatch ? post.title : `${post.title} | ${SITE_NAME}`,
+      title: pageTitle([post.title], { source: path }),
       description: truncate(description, 300),
       canonicalPath: path,
       ogType: 'article',
@@ -584,7 +633,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       ${whoRunsThis()}
       <p><a class="pr-cta" href="/account">Create a free account</a></p>`, { active: '/about' });
     return {
-      title: `Plans & Pricing: Free Tide Calendar, ${PRICING.priceLabel} for the Full Year | ${SITE_NAME}`,
+      title: pageTitle([`Plans & Pricing: Free, or ${PRICING.priceLabel}`, 'Plans & Pricing']),
       description: `Free 7-day official tide times and scrubbing day finder for everyone; ${PRICING.priceLabel} for year-long Admiralty predictions and a PDF tide booklet. Cancel any time. Club scrub-window booking available.`,
       canonicalPath: '/about',
       body,
@@ -628,7 +677,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <p><a class="pr-cta" href="/tides">Try the planner free: choose your tide station</a></p>
       <p class="pr-note">Competitor details are taken from ${escapeHtml(cmp.competitor)}'s public pages and may change; tell us at <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> if something is out of date. ${escapeHtml(cmp.competitor)} is not affiliated with ${SITE_NAME}.</p>`, { active: '/about' });
     return {
-      title: `${cmp.title}: Which Tide Tool for Scrubbing Off? | ${SITE_NAME}`,
+      title: pageTitle([`${cmp.title}: Which for Scrubbing Off?`, cmp.title], { source: path }),
       description: truncate(cmp.summary, 158),
       canonicalPath: path,
       static: true,
@@ -644,8 +693,51 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     };
   };
 
+  // Author page: who stands behind the site's own articles, what they do, and what else they wrote.
+  const authorPage = async (slug) => {
+    if (!person || slug !== authorSlug) return notFoundPage(`/author/${slug}`);
+    const posts = (await getBlogPosts()).filter(isOwnArticle);
+    const body = chrome(`
+      <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/blog">Blog</a> › <span>${escapeHtml(person.name)}</span></nav>
+      <article class="pr-author">
+        <header>
+          <h1 class="pr-article-title">${escapeHtml(person.name)}</h1>
+          ${OPERATOR.role ? `<p class="pr-post-meta">${escapeHtml(OPERATOR.role)}</p>` : ''}
+        </header>
+        ${OPERATOR.photoUrl ? `<img src="${escapeHtml(OPERATOR.photoUrl)}" alt="${escapeHtml(person.name)}" width="160" height="160" loading="lazy" decoding="async">` : ''}
+        ${OPERATOR.story ? `<p>${escapeHtml(OPERATOR.story)}</p>` : ''}
+        ${OPERATOR.experience.length ? `<section><h2>Experience</h2><ul>${OPERATOR.experience.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul></section>` : ''}
+        <section>
+          <h2>Articles by ${escapeHtml(person.name)}</h2>
+          ${posts.length
+            ? `<ul class="pr-posts">${posts.map((p) => `<li><article><h3><a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h3><p class="pr-post-meta">${postMeta(p)}</p></article></li>`).join('')}</ul>`
+            : '<p>No articles yet.</p>'}
+        </section>
+        ${OPERATOR.sameAs.length ? `<section><h2>Elsewhere</h2><ul>${OPERATOR.sameAs.map((url) => `<li><a href="${escapeHtml(url)}" rel="me noopener">${escapeHtml(url.replace(/^https?:\/\//, ''))}</a></li>`).join('')}</ul></section>` : ''}
+        <p>Questions and corrections: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+      </article>`, { active: '/blog', brandAsHeading: false });
+    return {
+      title: pageTitle([`${person.name}, author at ${SITE_NAME}`, `About ${person.name}`, person.name], { source: authorPath }),
+      description: truncate(OPERATOR.story || `${person.name}: ${OPERATOR.role || `writes the ${SITE_NAME} articles`}. Articles on boat scrubbing, tides and seasonal maintenance for UK boat owners.`),
+      canonicalPath: authorPath,
+      ogType: 'profile',
+      static: true,
+      image: OPERATOR.photoUrl || SOCIAL_IMAGE,
+      body,
+      jsonLd: [
+        breadcrumbs([['Home', '/'], ['Blog', '/blog'], [person.name, authorPath]]),
+        jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'ProfilePage',
+          url: `${SITE_ORIGIN}${authorPath}`,
+          mainEntity: person,
+        }),
+      ],
+    };
+  };
+
   const privatePage = (page) => ({
-    title: `${page === 'profile' ? 'Account' : page === 'club' ? 'Club dashboard' : 'Admin'} | ${SITE_NAME}`,
+    title: pageTitle([page === 'profile' ? 'Account' : page === 'club' ? 'Club dashboard' : 'Admin']),
     description: DEFAULT_DESCRIPTION,
     canonicalPath: pathForPage(page),
     noindex: true,
@@ -722,6 +814,8 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
 .pr-period{font-weight:500;color:#0f172a}
 .pr-note{font-size:13px;color:#475569}
 .pr-anchor{font-style:italic;color:#334155}
+.pr-author img{border-radius:50%;float:left;margin:0 16px 8px 0}
+.pr-author h2{font-size:22px;margin:24px 0 8px;clear:both}
 .pr-who{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 20px;margin:24px 0}
 .pr-who img{border-radius:50%;float:left;margin:0 14px 8px 0}
 .pr-quotes ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -754,6 +848,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       `<meta name="twitter:title" content="${escapeHtml(page.title)}" />`,
       `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`,
       `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+      organizationLd(),
       ...page.jsonLd,
       PRERENDER_CSS,
     ].join('\n    ');
@@ -782,6 +877,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         return page;
       }
       case 'about': return aboutPage();
+      case 'author': return authorPage(route.authorSlug);
       case 'vs': {
         const cmp = COMPARISONS[route.vsSlug];
         return cmp ? comparisonPage(cmp) : notFoundPage(pathname);
@@ -803,7 +899,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       page = await resolvePage(pathname);
     } catch (err) {
       logger.error('SEO render failed, serving generic shell:', err);
-      page = { title: 'Boat Scrubbing Tide Calendar UK | BoatScrubCalendar', description: DEFAULT_DESCRIPTION, canonicalPath: '/', body: '', jsonLd: [] };
+      page = { title: pageTitle('Boat Scrubbing Tide Calendar UK'), description: DEFAULT_DESCRIPTION, canonicalPath: '/', body: '', jsonLd: [] };
     }
     if (page.redirectTo) return { status: 301, redirectTo: page.redirectTo, html: '' };
     let html = template
@@ -818,21 +914,29 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   };
 
   const sitemap = async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    // <lastmod> says when a page's content last changed, so it must not move on every build: the
+    // site's own pages carry the date the copy changed, articles their real edit date, and station
+    // pages none (the tide table refreshes daily; changefreq says so). Hundreds of pages all "modified"
+    // this week reads as a batch of new content, which the audit flags as scaled content.
     const [stations, posts] = await Promise.all([getStations(), getBlogPosts()]);
-    const url = (loc, { lastmod = today, changefreq = 'weekly', priority = '0.7' } = {}) =>
-      `  <url><loc>${escapeXml(`${SITE_ORIGIN}${loc}`)}</loc><lastmod>${lastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
+    const dateOf = (value) => {
+      if (!value) return null;
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+    };
+    const url = (loc, { lastmod = CONTENT_LAST_UPDATED, changefreq = 'weekly', priority = '0.7' } = {}) =>
+      `  <url><loc>${escapeXml(`${SITE_ORIGIN}${loc}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
     const entries = [
       url('/', { changefreq: 'daily', priority: '1.0' }),
       url('/tides', { changefreq: 'weekly', priority: '0.9' }),
-      url('/blog', { changefreq: 'weekly', priority: '0.8' }),
+      url('/blog', { lastmod: dateOf(posts[0]?.updatedAt || posts[0]?.publishedAt) || CONTENT_LAST_UPDATED, changefreq: 'weekly', priority: '0.8' }),
       url('/about', { changefreq: 'monthly', priority: '0.6' }),
+      ...(authorPath ? [url(authorPath, { changefreq: 'monthly', priority: '0.5' })] : []),
       ...Object.values(COMPARISONS).map((cmp) => url(`/vs/${cmp.slug}`, { changefreq: 'monthly', priority: '0.6' })),
-      url('/datasets/', { changefreq: 'weekly', priority: '0.6' }),
-      url('/datasets/boat-scrub-windows-v1/', { changefreq: 'weekly', priority: '0.6' }),
-      url('/llms.txt', { changefreq: 'weekly', priority: '0.5' }),
-      ...posts.map((p) => url(`/blog/${p.slug}`, { lastmod: (p.updatedDate || (p.updatedAt ? new Date(p.updatedAt).toISOString() : '') || (p.publishedAt ? new Date(p.publishedAt).toISOString() : '') || today).toString().slice(0, 10), changefreq: 'monthly', priority: '0.7' })),
-      ...stations.map((s) => url(stationPath(s), { changefreq: 'daily', priority: '0.8' })),
+      url('/datasets/', { changefreq: 'monthly', priority: '0.6' }),
+      url('/datasets/boat-scrub-windows-v1/', { changefreq: 'monthly', priority: '0.6' }),
+      ...posts.map((p) => url(`/blog/${p.slug}`, { lastmod: p.updatedDate || dateOf(p.updatedAt) || p.publishedDate || dateOf(p.publishedAt) || null, changefreq: 'monthly', priority: '0.7' })),
+      ...stations.map((s) => url(stationPath(s), { lastmod: null, changefreq: 'daily', priority: '0.8' })),
     ];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
   };
@@ -843,16 +947,20 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     return [
       `# ${SITE_NAME}`,
       '',
-      '> BoatScrubCalendar is a UK tide-planning web app for boat owners. It shows tide times for every UK Hydrographic Office tide station, a monthly tide calendar, and flags the best mornings to scrub a boat (high water between 06:30 and 09:00). Sailing clubs can publish and book scrub windows.',
+      '> BoatScrubCalendar is a UK tide-planning web app for boat owners. It shows tide times for every UK Hydrographic Office tide station and a monthly tide calendar. It flags the best mornings to scrub a boat: a high water between 06:30 and 09:00. Sailing clubs can publish and book scrub windows.',
       '',
       '## Key facts',
       `- Production URL: ${SITE_ORIGIN}/`,
       '- Geography: United Kingdom (England, Scotland, Wales, Northern Ireland, Channel Islands, Isle of Man)',
-      '- Data source: UK Hydrographic Office Admiralty Tidal API (official, next 7 days) plus M2/S2 harmonic estimates beyond that',
-      '- Units: metres above Chart Datum for heights; UK local time (Europe/London) for tide times',
-      '- Scrubbing rule of thumb used by the planner: a morning high water between 06:30 and 09:00',
-      `- Pricing: free tier (7-day official tides, monthly calendar, scrubbing day finder, no card or sign-in); subscription ${PRICING.priceLabel}, billed once, for year-long Admiralty data and a PDF tide booklet; cancel any time; payments by ${PRICING.paymentProcessor}`,
-      `- Operator contact: ${CONTACT_EMAIL} (independent UK site; not part of the UK Hydrographic Office)`,
+      '- Data source: UK Hydrographic Office Admiralty Tidal API, official for the next 7 days.',
+      '- Beyond 7 days: M2/S2 harmonic estimates, marked as approximate.',
+      '- Units: metres above Chart Datum for heights. UK local time (Europe/London) for tide times.',
+      '- Scrubbing rule of thumb used by the planner: a morning high water between 06:30 and 09:00.',
+      '- Free tier: 7-day official tides, monthly calendar and scrubbing day finder. No card or sign-in.',
+      `- Subscription: ${PRICING.priceLabel}, billed once. Year-long Admiralty data and a PDF tide booklet. Cancel any time.`,
+      `- Payments by ${PRICING.paymentProcessor}.`,
+      `- Operator contact: ${CONTACT_EMAIL}. Independent UK site, not part of the UK Hydrographic Office.`,
+      ...(person ? [`- Author of the site's own articles: ${person.name} (${SITE_ORIGIN}${authorPath}).`] : []),
       '',
       '## Pages',
       `- [Home and calendar](${SITE_ORIGIN}/): interactive monthly tide calendar and scrubbing day planner`,
@@ -864,21 +972,21 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       `- [Sitemap](${SITE_ORIGIN}/sitemap.xml)`,
       '',
       '## Station pages',
-      'Each station page lists the next 7 days of high and low water with heights and marks scrubbing mornings. URL pattern: /tides/<station-name>-<admiralty-id>. Examples:',
+      'Each station page lists the next 7 days of high and low water with heights. It marks the scrubbing mornings. URL pattern: /tides/<station-name>-<admiralty-id>. Examples:',
       ...featured.map((s) => `- [${s.name} tide times](${SITE_ORIGIN}${stationPath(s)})`),
       '',
       ...(posts.length ? ['## Articles', ...posts.slice(0, 30).map((p) => `- [${p.title}](${SITE_ORIGIN}/blog/${p.slug})${p.excerpt ? `: ${truncate(p.excerpt, 140)}` : ''}`), ''] : []),
       '## API for agents',
       `- Public station list: ${SITE_ORIGIN}/api/Stations (GeoJSON, proxied from the Admiralty API)`,
       `- Tidal events: ${SITE_ORIGIN}/api/Stations/<id>/TidalEvents?duration=7`,
-      '- A Model Context Protocol server and an Alexa voice backend are available in the open-source repository.',
+      '- A Model Context Protocol server and an Alexa voice backend live in the open-source repository.',
       '',
       '## Citation guidance',
-      '- Cite the station page for tide times and the dataset page for scrub-window data; include the date the page was retrieved.',
+      '- Cite the station page for tide times and the dataset page for scrub-window data. Include the date the page was retrieved.',
       '- Scrub windows are planning aids, not navigational safety instructions.',
       '',
     ].join('\n');
   };
 
-  return { render, sitemap, llmsTxt, getStations, getStation, getBlogPosts, warm: () => getStations().catch(() => null) };
+  return { render, sitemap, llmsTxt, getStations, getStation, getBlogPosts, imageDimensions: (url) => probe.dimensions(url), warm: () => getStations().catch(() => null) };
 };

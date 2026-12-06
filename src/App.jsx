@@ -2647,7 +2647,18 @@ export default function TidalCalendarApp() {
                       </div>
                     </header>
                     {selectedBlogPost.coverImageUrl && (
-                      <img src={selectedBlogPost.coverImageUrl} alt={selectedBlogPost.coverImageAlt || `Cover photo for the article “${selectedBlogPost.title}”`} style={{ width: '100%', borderRadius: '12px', maxHeight: '340px', objectFit: 'cover', border: '1px solid #e2e8f0' }} />
+                      <picture>
+                        {selectedBlogPost.coverImageWebp && <source type="image/webp" srcSet={selectedBlogPost.coverImageWebp} />}
+                        <img
+                          src={selectedBlogPost.coverImageUrl}
+                          alt={selectedBlogPost.coverImageAlt || `Cover photo for the article “${selectedBlogPost.title}”`}
+                          width={selectedBlogPost.coverImageWidth || undefined}
+                          height={selectedBlogPost.coverImageHeight || undefined}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: 'auto', borderRadius: '12px', maxHeight: '340px', objectFit: 'cover', border: '1px solid #e2e8f0' }}
+                        />
+                      </picture>
                     )}
                     {selectedBlogPost.loadError && <div style={{ color: '#b91c1c', fontWeight: 600 }}>{selectedBlogPost.loadError}</div>}
                     {!selectedBlogPost.contentHtml && !selectedBlogPost.loadError && <div style={{ color: '#334155' }}>Loading article…</div>}

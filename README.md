@@ -163,9 +163,11 @@ text and links. The React app then mounts over the pre-rendered markup.
 | `/tides/<name>-<id>` | Station page, e.g. `/tides/southampton-0240`: next 7 days of tides, scrubbing mornings, geo structured data | ✅ |
 | `/blog`, `/blog/<slug>` | Blog index and articles (`BlogPosting` structured data) | ✅ |
 | `/about` | Plans and pricing | ✅ |
+| `/vs/<competitor>` | Comparison pages (static, FAQ structured data) | ✅ |
+| `/author/<slug>` | Author page for the site's own articles (`ProfilePage` + `Person`); 404 until `OPERATOR.name` is set | ✅ |
 | `/account`, `/club`, `/admin` | Private dashboards | ❌ noindex |
-| `/sitemap.xml` | Generated from the live station catalogue and blog posts | – |
-| `/llms.txt` | Generated summary for AI crawlers, with station and article links | – |
+| `/sitemap.xml` | Generated from the live station catalogue and blog posts. `<lastmod>` is the real change date (`CONTENT_LAST_UPDATED` for site copy, the article's edit date for posts, none for station pages), never the build date | – |
+| `/llms.txt` | Generated summary for AI crawlers, with station and article links (not listed in the sitemap: it is a text file, not a page) | – |
 | `/api/stations.json` | Cached, normalised station catalogue (no auth, no database required) | – |
 
 Non-canonical URLs redirect (301) to the canonical form: trailing slashes are
@@ -176,7 +178,28 @@ The routing table is shared between server and client in `src/seo/routes.js`;
 the server renderer lives in `src/seo/render.js`. Pricing copy, the product
 screenshot, testimonials, the operator block and the `/vs/` comparison pages
 are all driven from `src/seo/content.js`, so a copy change is made once for
-both the pre-rendered pages and the React app. Run the tests with:
+both the pre-rendered pages and the React app.
+
+Rules the renderer enforces (from the HeyCatch SEO audit):
+
+- **Titles** render at 30-60 characters. `pageTitle()` tries candidates in order and appends
+  ` | BoatScrubCalendar` only where it fits; over-long titles are logged, never cut.
+- **Organization** JSON-LD (`@id` `https://boatscrubcalendar.com/#organization`) is on every page and
+  is the `publisher` everywhere. Add the company's profiles to `ORGANIZATION.sameAs` in `content.js`.
+- **Author**: fill in `OPERATOR` (`name`, `slug`, `role`, `story`, `experience`, `sameAs`, `photoUrl`)
+  and the site's own articles get a byline linking to `/author/<slug>`, a `Person` author node with
+  `url` and `sameAs`, and an author page listing their pieces. HeyCatch articles keep their own byline.
+- **Images** in articles get `width`/`height` (probed once from the file header and cached, see
+  `src/seo/imageMeta.js`), `loading="lazy"`, and a WebP `<picture>` source for CDNs that convert on
+  the fly (Unsplash `fm=webp`). The article API returns `coverImageWidth/Height/Webp` for the client.
+- **Copy** keeps sentences at 10-25 words and ends blocks with punctuation; `tests/seo.test.js`
+  checks the average on every page type. Bump `CONTENT_LAST_UPDATED` when you change page copy.
+- **Headers**: `server.js` sends `Strict-Transport-Security` (on https responses), redirects
+  forwarded http to https in production, and sets `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy` and a `Content-Security-Policy-Report-Only`. Watch the browser console for CSP
+  reports for a week, then move the policy to the enforcing `Content-Security-Policy` header.
+
+Run the tests with:
 
 ```bash
 npm test
@@ -216,8 +239,11 @@ Articles are written by HeyCatch and read live from its API, following
   article content from `/api/blog-posts/by-slug/<slug>`.
 - Posts created earlier through the admin editor stay available and are merged into the same index.
   New articles should come from HeyCatch; nothing from the API is copied into the database.
-- Wording fixes that cannot yet be made in the HeyCatch dashboard live in `src/blog/overrides.js`,
-  keyed by slug and applied before sanitising. Remove a slug's rules once the article is corrected at source.
+- Wording fixes that cannot yet be made at source live in `src/blog/overrides.js`, keyed by slug and
+  applied at read time to HeyCatch articles (before sanitising) and to the site's own database posts
+  (the stored article is untouched). A rule is `[find, replace]`, or `{ when, replaceWith }` to
+  re-issue a whole article from `src/blog/articles/` while the stored body still contains the `when`
+  marker. Remove a slug's rules once the article is corrected at source.
 - The sitemap lists every article with `<lastmod>` from `updated`. The Blog nav link hides while the
   list is empty (`/api/blog-posts/status`), though `/blog` stays reachable.
 

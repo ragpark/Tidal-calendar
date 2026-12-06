@@ -8,6 +8,7 @@
 //   /blog/:slug            Blog article
 //   /about                 Product overview, plans and pricing
 //   /vs/:competitor        Comparison pages (server-rendered, static)
+//   /author/:slug          Author page for the site's own articles (server-rendered, static)
 //   /account               Sign-in / profile (noindex)
 //   /club, /admin          Private dashboards (noindex)
 
@@ -62,7 +63,7 @@ export const pathForPage = (page) => PAGE_PATHS[page] || '/';
  */
 export const parseRoute = (pathname = '/') => {
   const path = normalizePathname(pathname).toLowerCase();
-  const base = { page: 'calendar', blogSlug: null, stationId: null, stationSlug: null, vsSlug: null };
+  const base = { page: 'calendar', blogSlug: null, stationId: null, stationSlug: null, vsSlug: null, authorSlug: null };
 
   if (path === '/' || path === '/calendar' || path === '/index.html') return base;
   if (path === '/tides' || path === '/stations') return { ...base, page: 'tides' };
@@ -81,10 +82,14 @@ export const parseRoute = (pathname = '/') => {
     const slug = path.slice('/vs/'.length).split('/')[0];
     return { ...base, page: 'vs', vsSlug: slug || null, notFound: !slug };
   }
+  if (path.startsWith('/author/')) {
+    const slug = path.slice('/author/'.length).split('/')[0];
+    return { ...base, page: 'author', authorSlug: slug || null, notFound: !slug };
+  }
   if (path === '/account' || path === '/profile' || path === '/login' || path === '/reset-password') return { ...base, page: 'profile' };
   if (path === '/club') return { ...base, page: 'club' };
   if (path === '/admin') return { ...base, page: 'admin' };
   return { ...base, notFound: true };
 };
 
-export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'vs'].includes(page);
+export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'vs', 'author'].includes(page);

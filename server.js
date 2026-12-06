@@ -13,9 +13,11 @@ import PDFDocument from 'pdfkit';
 import { sendMaintenanceReminderEmail, sendPasswordResetEmail, sendWelcomeEmail } from './src/email/send.js';
 import { createPasswordResetStore } from './src/auth/passwordResetStore.js';
 import { createSeoRenderer } from './src/seo/render.js';
+import { webpVariant } from './src/seo/imageMeta.js';
 import { analytics } from '@heycatch/sdk';
 import { HEYCATCH_PROJECT_KEY } from './src/analytics/config.js';
 import { createHeyCatchBlog } from './src/blog/heycatch.js';
+import { applyArticleOverrides } from './src/blog/overrides.js';
 import { normalizePathname, parseRoute } from './src/seo/routes.js';
 import {
   InMemoryPasswordResetStore,
@@ -49,7 +51,8 @@ const mapLocalBlogRow = (row) => ({
   excerpt: row.excerpt || stripHtml(row.content_html).slice(0, 220),
   coverImageUrl: row.cover_image_url || '',
   coverImageAlt: row.cover_image_alt || '',
-  contentHtml: row.content_html,
+  // Editorial fixes keyed by slug (src/blog/overrides.js) apply at read time; the stored article is untouched.
+  contentHtml: applyArticleOverrides(row.slug, row.content_html),
   publishedAt: row.published_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -144,6 +147,39 @@ pool.on('error', (err, client) => {
 });
 
 const app = express();
+
+// Transport and browser security headers on every response. Railway terminates TLS and forwards the
+// original scheme in X-Forwarded-Proto, so HSTS is only sent on responses that travelled over https,
+// and a plain-http request is redirected (301) rather than served as a copy of the site.
+// The Content-Security-Policy starts in Report-Only mode: it logs violations in the browser console
+// without blocking anything. Tighten it and switch to the enforcing header after a week of reports.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://js.stripe.com https://www.googletagmanager.com https://www.google-analytics.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://api.heycatch.ai https://*.heycatch.ai https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://api.stripe.com https://checkout.stripe.com",
+  "frame-src https://js.stripe.com https://checkout.stripe.com https://hooks.stripe.com",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self' https://checkout.stripe.com",
+  "object-src 'none'",
+].join('; ');
+const isForwardedHttps = (req) => req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+const isForwardedHttp = (req) => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'http';
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production' && isForwardedHttp(req) && req.method === 'GET' && req.path !== '/health') {
+    return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+  }
+  if (isForwardedHttps(req)) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'SAMEORIGIN');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('Content-Security-Policy-Report-Only', CONTENT_SECURITY_POLICY);
+  return next();
+});
+
 const stripeWebhookPath = '/api/payments/stripe/webhook';
 const jsonParser = express.json({
   verify: (req, _res, buf) => {
@@ -1160,16 +1196,29 @@ app.get('/api/blog-posts/status', async (_req, res) => {
   res.json({ total: heycatchCount + localCount, heycatch: heycatchCount, local: localCount });
 });
 
+// Add the cover image's intrinsic size (probed once, cached by the SEO renderer) and a WebP URL when
+// the image host can serve one, so the client can reserve the space and pick the lighter format.
+const withCoverImageMeta = async (post) => {
+  if (!post?.coverImageUrl) return post;
+  try {
+    const renderer = await getSeoRenderer();
+    const size = await renderer.imageDimensions(post.coverImageUrl);
+    return { ...post, coverImageWidth: size?.width || null, coverImageHeight: size?.height || null, coverImageWebp: webpVariant(post.coverImageUrl) };
+  } catch {
+    return post;
+  }
+};
+
 app.get('/api/blog-posts/by-slug/:slug', async (req, res) => {
   const slug = String(req.params.slug || '').trim().toLowerCase();
   const article = await heycatchBlog.getArticle(slug);
   if (article) {
     res.set('Cache-Control', 'public, max-age=120');
-    return res.json(article);
+    return res.json(await withCoverImageMeta(article));
   }
   const local = await getLocalBlogPost(slug);
   if (!local) return res.status(404).json({ error: 'Blog post not found' });
-  return res.json(local);
+  return res.json(await withCoverImageMeta(local));
 });
 
 app.use('/api', requireDatabase);
@@ -3734,6 +3783,7 @@ const getSeoRenderer = async () => {
     fetchTidalEvents: (stationId) => fetchAdmiraltyEvents({ stationId, duration: 7 }),
     fetchBlogPosts: fetchPublicBlogPosts,
     fetchBlogPost: fetchPublicBlogPost,
+    imageRoot: publicPath,
   });
   return seoRenderer;
 };

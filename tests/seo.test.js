@@ -33,7 +33,9 @@ const makeRenderer = (overrides = {}) => createSeoRenderer({
 });
 
 test('route parsing maps public URLs to app pages', () => {
-  assert.deepEqual(parseRoute('/'), { page: 'calendar', blogSlug: null, stationId: null, stationSlug: null, vsSlug: null });
+  assert.deepEqual(parseRoute('/'), { page: 'calendar', blogSlug: null, stationId: null, stationSlug: null, vsSlug: null, authorSlug: null });
+  assert.equal(parseRoute('/author/editor').page, 'author');
+  assert.equal(parseRoute('/author/editor').authorSlug, 'editor');
   assert.equal(parseRoute('/vs/easytide').vsSlug, 'easytide');
   assert.equal(parseRoute('/tides').page, 'tides');
   assert.equal(parseRoute('/tides/').page, 'tides');
@@ -84,7 +86,7 @@ test('tidal events are grouped by UK day and scrubbing mornings flagged', () => 
 test('station page renders metadata, tide table and structured data', async () => {
   const { html, status } = await makeRenderer().render('/tides/southampton-0240');
   assert.equal(status, 200);
-  assert.match(html, /<title>Southampton Tide Times &amp; Boat Scrubbing Days \| BoatScrubCalendar<\/title>/);
+  assert.match(html, /<title>Southampton Tide Times &amp; Scrubbing Days \| BoatScrubCalendar<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/boatscrubcalendar\.com\/tides\/southampton-0240" \/>/);
   assert.match(html, /"@type":"BreadcrumbList"/);
   assert.match(html, /"@type":"GeoCoordinates","latitude":50\.899/);
@@ -132,7 +134,12 @@ test('sitemap lists core pages, blog posts and every station', async () => {
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/blog\/spring-maintenance<\/loc><lastmod>2026-03-02<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/tides\/calshot-castle-0240a<\/loc>/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/vs\/easytide<\/loc>/);
-  assert.equal((xml.match(/<url>/g) || []).length, 9 + posts.length + stations.length);
+  // llms.txt is not a web page and has no title; it is found at its well-known path, not via the sitemap.
+  assert.doesNotMatch(xml, /llms\.txt/);
+  assert.equal((xml.match(/<url>/g) || []).length, 8 + posts.length + stations.length);
+  // Station pages carry no <lastmod>: it would move on every deploy and read as hundreds of new pages a week.
+  assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/tides\/southampton-0240<\/loc><changefreq>daily<\/changefreq>/);
+  assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/about<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><changefreq>monthly/);
 });
 
 test('llms.txt describes the site and links station pages', async () => {
@@ -208,7 +215,7 @@ test('HeyCatch article page follows the blog guide: h1 title, meta from meta_des
   });
   const { html, status } = await renderer.render('/blog/grid-mornings');
   assert.equal(status, 200);
-  assert.match(html, /<title>Grid mornings explained<\/title>/);
+  assert.match(html, /<title>Grid mornings explained \| BoatScrubCalendar<\/title>/, 'short titles take the brand suffix to reach 30 characters');
   assert.match(html, /<meta name="description" content="How to read a scrubbing window\." \/>/);
   assert.match(html, /<meta property="og:type" content="article" \/>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/boatscrubcalendar\.com\/blog\/grid-mornings" \/>/);
@@ -252,4 +259,56 @@ test('station page degrades gracefully when tidal events are unavailable', async
   assert.equal(status, 200);
   assert.doesNotMatch(html, /<table/);
   assert.match(html, /Live tide times for Aberdeen load in the interactive calendar/);
+});
+
+test('every indexable page title renders at 30-60 characters, with the brand suffix where it fits', async () => {
+  const renderer = makeRenderer();
+  for (const path of ['/', '/tides', '/tides/southampton-0240', '/tides/calshot-castle-0240a', '/blog', '/blog/spring-maintenance', '/about', '/vs/easytide', '/vs/neaps']) {
+    const { html } = await renderer.render(path);
+    const title = html.match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    assert.ok(title.length >= 30 && title.length <= 60, `${path}: "${title}" is ${title.length} characters`);
+  }
+  // A long station name drops the suffix rather than being cut.
+  const long = makeRenderer({ fetchStations: async () => [...stations, { id: '0999', name: 'Burnham-on-Crouch Yacht Harbour', country: 'England' }] });
+  const { html } = await long.render('/tides/burnham-on-crouch-yacht-harbour-0999');
+  const title = html.match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g, '&');
+  assert.ok(title.length <= 60 && !title.includes('| BoatScrubCalendar'), title);
+  assert.match(title, /^Burnham-on-Crouch Yacht Harbour Tide Times/);
+});
+
+test('Organization JSON-LD with a stable @id is on every page and referenced as publisher', async () => {
+  const renderer = makeRenderer();
+  for (const path of ['/', '/tides', '/tides/southampton-0240', '/blog/spring-maintenance', '/about', '/vs/neaps']) {
+    const { html } = await renderer.render(path);
+    assert.match(html, /"@type":"Organization","@id":"https:\/\/boatscrubcalendar\.com\/#organization","name":"BoatScrubCalendar","url":"https:\/\/boatscrubcalendar\.com\/","logo":\{"@type":"ImageObject"/, path);
+  }
+  const { html } = await renderer.render('/blog/spring-maintenance');
+  assert.match(html, /"publisher":\{"@id":"https:\/\/boatscrubcalendar\.com\/#organization"\}/);
+  // Until the operator fills in their name, the article author is the organisation and /author/* is a 404.
+  assert.match(html, /"author":\{"@id":"https:\/\/boatscrubcalendar\.com\/#organization"\}/);
+  assert.equal((await renderer.render('/author/editor')).status, 404);
+});
+
+test('article images carry width, height, lazy loading and a WebP source where the CDN offers one', async () => {
+  const probe = { dimensions: async (url) => (url.includes('unsplash') ? { width: 1400, height: 933 } : null) };
+  const renderer = makeRenderer({
+    imageProbe: probe,
+    fetchBlogPosts: async () => [{ ...posts[0], coverImageUrl: 'https://images.unsplash.com/photo-1?auto=format&w=1400', contentHtml: '<p>Body</p><img src="https://images.unsplash.com/photo-2?w=800" alt="Grid">' }],
+  });
+  const { html } = await renderer.render('/blog/spring-maintenance');
+  assert.match(html, /<picture><source type="image\/webp" srcset="https:\/\/images\.unsplash\.com\/photo-1\?auto=format&amp;w=1400&amp;fm=webp"><img src="https:\/\/images\.unsplash\.com\/photo-1\?auto=format&amp;w=1400" alt="[^"]+" width="1400" height="933" loading="lazy" decoding="async" \/><\/picture>/);
+  assert.match(html, /<img src="https:\/\/images\.unsplash\.com\/photo-2\?w=800" alt="Grid" width="1400" height="933" loading="lazy" decoding="async">/);
+});
+
+test('page copy keeps sentences short enough to quote', async () => {
+  const renderer = makeRenderer();
+  for (const path of ['/', '/tides', '/tides/southampton-0240', '/blog', '/about', '/vs/easytide']) {
+    const { html } = await renderer.render(path);
+    const body = html.slice(html.indexOf('<div id="root">'));
+    const blocks = [...body.matchAll(/<(p|li|h[1-6]|figcaption|caption)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const sentences = blocks.flatMap((b) => b.split(/(?<=[.!?])\s+/)).map((s) => s.split(/\s+/).length).filter((n) => n > 1);
+    const avg = sentences.reduce((a, b) => a + b, 0) / sentences.length;
+    assert.ok(avg <= 22, `${path}: average sentence length ${avg.toFixed(1)}`);
+    assert.ok(Math.max(...sentences) <= 40, `${path}: longest sentence ${Math.max(...sentences)} words`);
+  }
 });

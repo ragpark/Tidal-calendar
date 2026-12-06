@@ -25,14 +25,38 @@ export const PRODUCT_SHOT = {
   alt: 'The monthly tide calendar for Southampton with the 06:30-09:00 scrubbing mornings highlighted by a green marker, showing high and low water times and heights for every day of November',
 };
 
-// Who runs this. Fill in name/photo/story; the block renders the contact line regardless.
-// TODO(owner): add your name, a photo URL and one paragraph on why you built this for your own boat.
+// Who runs this, and the author of the site's own articles (HeyCatch articles carry their own byline).
+// The name, photo, bio and profile links render the "Who runs this" block, the /author/<slug> page,
+// the byline under each article and the Person node in the article JSON-LD. Nothing invented renders
+// while `name` is empty: the byline falls back to the organisation and /author/* answers 404.
+// TODO(owner): add your name, a photo URL, one paragraph on why you built this for your own boat,
+// a line or two of experience, and the profiles you actually run (LinkedIn, GitHub, X).
 export const OPERATOR = {
   name: '',
+  slug: 'editor', // becomes /author/editor; change to your name, e.g. 'jane-smith'
+  role: 'Builds and runs BoatScrubCalendar',
   photoUrl: '',
   story: '',
+  // Experience the author page lists: what you do, how long you have done it, what else you wrote.
+  experience: [],
+  // Public profiles for Person.sameAs. Only profiles this person runs.
+  sameAs: [],
   email: CONTACT_EMAIL,
 };
+
+// The business identity behind the site: Organization JSON-LD on every page. One spelling of the
+// name everywhere (SITE_NAME), no abbreviations or variants.
+// TODO(owner): list 3+ company profiles the business actually owns for sameAs: LinkedIn, GitHub, X,
+// YouTube, or directories such as Crunchbase or G2. Nothing renders in sameAs while the list is empty.
+export const ORGANIZATION = {
+  sameAs: [],
+};
+
+// The date the site's own page copy (home, tide index, station template, plans, comparisons, datasets)
+// last changed. The sitemap reports it as <lastmod> for those pages instead of the current date, so a
+// deploy that touches no copy does not look like hundreds of fresh pages in one week. Bump it when you
+// change copy in this file or in src/seo/render.js.
+export const CONTENT_LAST_UPDATED = '2026-12-06';
 
 // Named user testimonials. Leave empty until real quotes are collected; nothing renders while empty.
 // Shape: { quote: 'picked two grid mornings at X in March, both dry-outs worked', name: 'First name', boatOrClub: 'Boat or club', photoUrl: '' }
@@ -42,7 +66,7 @@ export const TESTIMONIALS = [];
 // Shape: { count: 2, clubs: [{ name: 'Example Sailing Club', url: '/account' }] }
 export const CLUB_PROOF = { count: 0, clubs: [] };
 
-export const CLUB_PITCH = 'Most clubs still ration their scrubbing posts by email and a diary in the clubhouse: a member asks for a morning, someone checks the book, and the slots that line up with a good tide go to whoever asked first. BoatScrubCalendar replaces that. The club publishes its scrub windows against the real tide, members see which mornings are free and book them, and the admin stops being the diary.';
+export const CLUB_PITCH = 'Most clubs still ration their scrubbing posts by email and a diary in the clubhouse. A member asks for a morning and someone checks the book. The slots that line up with a good tide go to whoever asked first. BoatScrubCalendar replaces that. The club publishes its scrub windows against the real tide. Members see which mornings are free and book them. The admin stops being the diary.';
 
 // Comparison pages. Facts about competitors come from their public pages at the time of writing;
 // keep the claims narrow and date them in the page footer.
