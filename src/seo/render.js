@@ -659,7 +659,8 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <section id="clubs"><h3>Sailing clubs</h3><p>${escapeHtml(CLUB_PITCH)}</p><p>Club administrators register the club, define the scrubbing posts or grid, publish scrub windows aligned with the tides and manage member bookings and invites. <a href="/clubs">How the club tier works</a>.</p>${clubProofLine()}<p><a href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL}</a> to set up your club; there is no fixed club price yet, so tell us how many posts and members you have.</p></section>
       ${testimonialsSection()}
       ${whoRunsThis()}
-      <p><a class="pr-cta" href="/account">Create a free account</a></p>`, { active: '/about' });
+      <p><a class="pr-cta" href="/account#subscribe">Subscribe - ${escapeHtml(PRICING.priceLabel)}</a> <a class="pr-cta pr-cta-quiet" href="/account">Create a free account</a></p>
+      <p class="pr-note">${escapeHtml(PRICING.guaranteeLine)}</p>`, { active: '/about' });
     return {
       title: pageTitle([`Plans & Pricing: Free, or ${PRICING.priceLabel}`, 'Plans & Pricing']),
       description: `Free 7-day official tide times and scrubbing day finder for everyone; ${PRICING.priceLabel} for year-long Admiralty predictions and a PDF tide booklet. Cancel any time. Club scrub-window booking available.`,

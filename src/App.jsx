@@ -2596,6 +2596,14 @@ export default function TidalCalendarApp() {
                 Questions, data corrections or a club enquiry: <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: '#0284c7' }}>{CONTACT_EMAIL}</a>. Emails are read by the person who builds and runs the site.
               </p>
             </div>
+
+            <div style={{ display: 'grid', gap: '8px', justifyItems: 'start' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <a href="/account#subscribe" onClick={(event) => { event.preventDefault(); goToSubscribe(); }} style={{ display: 'inline-block', padding: '12px 20px', borderRadius: '10px', background: '#0ea5e9', color: '#fff', textDecoration: 'none', fontWeight: 500, fontFamily: "'Outfit', sans-serif" }}>Subscribe - {PRICING.priceLabel}</a>
+                <a href="/account" onClick={handleNavClick('profile')} style={{ display: 'inline-block', padding: '12px 20px', borderRadius: '10px', background: '#fff', color: '#0f172a', textDecoration: 'none', border: '1px solid rgba(14,165,233,0.4)', fontFamily: "'Outfit', sans-serif" }}>Create a free account</a>
+              </div>
+              <p style={{ margin: 0, fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#475569' }}>{PRICING.guaranteeLine}</p>
+            </div>
           </section>
         )}
 
