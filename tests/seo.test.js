@@ -136,7 +136,8 @@ test('sitemap lists core pages, blog posts and every station', async () => {
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/vs\/easytide<\/loc>/);
   // llms.txt is not a web page and has no title; it is found at its well-known path, not via the sitemap.
   assert.doesNotMatch(xml, /llms\.txt/);
-  assert.equal((xml.match(/<url>/g) || []).length, 8 + posts.length + stations.length);
+  assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/clubs<\/loc>/);
+  assert.equal((xml.match(/<url>/g) || []).length, 9 + posts.length + stations.length);
   // Station pages carry no <lastmod>: it would move on every deploy and read as hundreds of new pages a week.
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/tides\/southampton-0240<\/loc><changefreq>daily<\/changefreq>/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/about<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><changefreq>monthly/);
@@ -311,4 +312,35 @@ test('page copy keeps sentences short enough to quote', async () => {
     assert.ok(avg <= 22, `${path}: average sentence length ${avg.toFixed(1)}`);
     assert.ok(Math.max(...sentences) <= 40, `${path}: longest sentence ${Math.max(...sentences)} words`);
   }
+});
+
+test('home page leads with the scrubbing job, prints the price with a checkout path and sells the club tier', async () => {
+  const { html } = await makeRenderer().render('/');
+  assert.match(html, /<h2>Find the mornings you can scrub off\.<\/h2>/);
+  assert.match(html, /float on, dry out and scrub before the afternoon flood/);
+  assert.match(html, /<section class="pr-plans" id="pricing"/);
+  assert.match(html, /<p class="pr-plan-price">£5 a year<\/p>/);
+  assert.match(html, /<a class="pr-cta" href="\/account#subscribe">Subscribe - £5 a year<\/a>/);
+  assert.match(html, /<p class="pr-plan-price">£0<\/p>/);
+  assert.match(html, /id="for-clubs"/);
+  assert.match(html, /<a class="pr-cta" href="\/clubs">How the club tier works<\/a>/);
+  assert.match(html, /<a href="\/clubs">Clubs<\/a>/, 'Clubs is in the primary nav');
+});
+
+test('clubs page is static, indexable, sells tide-aligned booking and carries Service + FAQ schema', async () => {
+  const renderer = makeRenderer();
+  const { html, status } = await renderer.render('/clubs');
+  assert.equal(status, 200);
+  assert.match(html, /<title>Scrub Window Booking for Sailing Clubs \| BoatScrubCalendar<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/boatscrubcalendar\.com\/clubs" \/>/);
+  assert.match(html, /scrub windows against the real tide/);
+  assert.match(html, /<ol class="pr-steps">/);
+  assert.match(html, /"@type":"Service"/);
+  assert.match(html, /"@type":"FAQPage"/);
+  assert.match(html, /mailto:hello@boatscrub\.com\?subject=Club%20enquiry/);
+  assert.match(html, /src="\/assets\/analytics\.js"/, 'static page loads analytics, not the app bundle');
+  assert.doesNotMatch(html, /src="\/assets\/bundle\.js"/);
+  assert.equal(parseRoute('/for-clubs').page, 'clubs');
+  assert.equal(parseRoute('/clubs/').page, 'clubs', 'trailing slash is canonicalised by the server middleware');
+  assert.equal((await renderer.render('/for-clubs')).redirectTo, '/clubs', 'aliases redirect to the one indexable URL');
 });

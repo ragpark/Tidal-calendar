@@ -7,6 +7,7 @@
 //   /blog                  Blog index
 //   /blog/:slug            Blog article
 //   /about                 Product overview, plans and pricing
+//   /clubs                 Scrub-window booking for sailing clubs (server-rendered, static)
 //   /vs/:competitor        Comparison pages (server-rendered, static)
 //   /author/:slug          Author page for the site's own articles (server-rendered, static)
 //   /account               Sign-in / profile (noindex)
@@ -50,6 +51,7 @@ const PAGE_PATHS = {
   tides: '/tides',
   blog: '/blog',
   about: '/about',
+  clubs: '/clubs',
   profile: '/account',
   club: '/club',
   admin: '/admin',
@@ -78,6 +80,7 @@ export const parseRoute = (pathname = '/') => {
     return { ...base, page: 'blog', blogSlug: slug || null };
   }
   if (path === '/about' || path === '/pricing' || path === '/subscribe' || path === '/plans') return { ...base, page: 'about' };
+  if (path === '/clubs' || path === '/for-clubs' || path === '/sailing-clubs') return { ...base, page: 'clubs' };
   if (path.startsWith('/vs/')) {
     const slug = path.slice('/vs/'.length).split('/')[0];
     return { ...base, page: 'vs', vsSlug: slug || null, notFound: !slug };
@@ -92,4 +95,4 @@ export const parseRoute = (pathname = '/') => {
   return { ...base, notFound: true };
 };
 
-export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'vs', 'author'].includes(page);
+export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'clubs', 'vs', 'author'].includes(page);

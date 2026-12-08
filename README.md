@@ -164,6 +164,7 @@ text and links. The React app then mounts over the pre-rendered markup.
 | `/blog`, `/blog/<slug>` | Blog index and articles (`BlogPosting` structured data) | ✅ |
 | `/about` | Plans and pricing | ✅ |
 | `/vs/<competitor>` | Comparison pages (static, FAQ structured data) | ✅ |
+| `/clubs` | Club tier: tide-aligned scrub-window booking for sailing clubs (static, `Service` + FAQ structured data) | ✅ |
 | `/author/<slug>` | Author page for the site's own articles (`ProfilePage` + `Person`); 404 until `OPERATOR.name` is set | ✅ |
 | `/account`, `/club`, `/admin` | Private dashboards | ❌ noindex |
 | `/sitemap.xml` | Generated from the live station catalogue and blog posts. `<lastmod>` is the real change date (`CONTENT_LAST_UPDATED` for site copy, the article's edit date for posts, none for station pages), never the build date | – |
@@ -179,6 +180,10 @@ the server renderer lives in `src/seo/render.js`. Pricing copy, the product
 screenshot, testimonials, the operator block and the `/vs/` comparison pages
 are all driven from `src/seo/content.js`, so a copy change is made once for
 both the pre-rendered pages and the React app.
+
+Positioning, the price strip (`PLANS`) and the clubs page copy (`CLUBS_PAGE`) also live in
+`src/seo/content.js`: the home page leads with the scrubbing job ("Find the mornings you can scrub
+off"), prints Free / £5 a year / clubs with a checkout path, and links to `/clubs`.
 
 Rules the renderer enforces (from the HeyCatch SEO audit):
 

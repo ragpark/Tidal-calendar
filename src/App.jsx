@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ScrubAdvisorChatbot from './chatbot/ScrubAdvisorChatbot';
 import { parseRoute, pathForPage, stationPath, SITE_NAME } from './seo/routes';
 import { SEED_STATIONS, normalizeStationList } from './seo/stations';
-import { CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './seo/content';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './seo/content';
 import { analytics } from '@heycatch/sdk';
 
 const planForAccount = (account) => {
@@ -24,6 +24,45 @@ const identifyAccount = (account) => {
 };
 
 // Product screenshot shown in the hero/empty state and on the plans page (shared with the server renderer).
+// Visible price with a checkout path (the category convention). Mirrors plansStrip() in src/seo/render.js.
+const PlansStrip = ({ onSubscribe, heading = 'What it costs' }) => (
+  <section id="pricing" aria-labelledby="pricing-heading" style={{ margin: '32px auto 0', maxWidth: '1000px', textAlign: 'left' }}>
+    <h2 id="pricing-heading" style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '28px', fontWeight: 600, margin: '0 0 12px', color: '#0f172a', textAlign: 'center' }}>{heading}</h2>
+    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+      {PLANS.map((plan) => (
+        <li key={plan.id} style={{ background: '#fff', border: plan.featured ? '2px solid #0ea5e9' : '1px solid #cbd5e1', borderRadius: '14px', padding: '18px 20px', display: 'flex', flexDirection: 'column', fontFamily: "'Outfit', sans-serif" }}>
+          <h3 style={{ margin: '0 0 4px', fontSize: '14px', letterSpacing: '1px', textTransform: 'uppercase', color: '#0369a1' }}>{plan.name}</h3>
+          <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '36px', fontWeight: 600, margin: 0, color: '#0f172a' }}>{plan.price}</p>
+          <p style={{ fontSize: '13px', color: '#475569', margin: '0 0 10px' }}>{plan.period}</p>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 14px', display: 'grid', gap: '4px', flex: 1 }}>
+            {plan.points.map((pt) => <li key={pt} style={{ fontSize: '14px', color: '#1e293b', paddingLeft: '16px', position: 'relative' }}><span style={{ position: 'absolute', left: 0, color: '#0ea5e9' }}>•</span>{pt}.</li>)}
+          </ul>
+          <a
+            href={plan.ctaHref}
+            onClick={plan.id === 'subscriber' && onSubscribe ? (event) => { event.preventDefault(); onSubscribe(); } : undefined}
+            style={{ display: 'block', textAlign: 'center', padding: '12px 16px', borderRadius: '10px', textDecoration: 'none', fontWeight: 500, background: plan.featured ? '#0ea5e9' : '#fff', color: plan.featured ? '#fff' : '#0f172a', border: plan.featured ? 'none' : '1px solid rgba(14,165,233,0.4)' }}
+          >
+            {plan.ctaLabel}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#475569', textAlign: 'center', margin: '12px 0 0' }}>{PRICING.guaranteeLine} Payments by {PRICING.paymentProcessor}.</p>
+  </section>
+);
+
+// The club tier, sold on tide-aligned booking. Mirrors clubsTeaser() in src/seo/render.js.
+const ClubsTeaser = () => (
+  <section id="for-clubs" style={{ margin: '24px auto 0', maxWidth: '1000px', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '16px', padding: '20px 24px', textAlign: 'left', fontFamily: "'Outfit', sans-serif" }}>
+    <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '26px', fontWeight: 600, margin: '0 0 8px', color: '#0f172a' }}>For sailing clubs: scrub windows booked against the real tide</h2>
+    <p style={{ fontSize: '15px', color: '#1e293b', margin: '0 0 14px', lineHeight: 1.6 }}>{CLUBS_PAGE.lead}</p>
+    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+      <a href="/clubs" style={{ display: 'inline-block', padding: '12px 18px', borderRadius: '10px', background: '#0ea5e9', color: '#fff', textDecoration: 'none', fontWeight: 500 }}>How the club tier works</a>
+      <a href={`mailto:${CONTACT_EMAIL}?subject=Club%20enquiry`} style={{ display: 'inline-block', padding: '12px 18px', borderRadius: '10px', background: '#fff', color: '#0f172a', textDecoration: 'none', border: '1px solid rgba(14,165,233,0.4)' }}>Email {CONTACT_EMAIL}</a>
+    </div>
+  </section>
+);
+
 const ProductShot = ({ caption, eager = false }) => (
   <figure style={{ margin: '20px auto 0', maxWidth: '720px' }}>
     <picture>
@@ -2370,13 +2409,13 @@ export default function TidalCalendarApp() {
         <div style={{ position: 'absolute', top: '20px', right: '24px' }}><CompassRose size={60} /></div>
         
         <div style={{ animation: 'fadeInUp 0.8s ease-out' }}>
-          <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '12px', letterSpacing: '4px', textTransform: 'uppercase', color: '#0ea5e9', marginBottom: '12px' }}>For UK boat owners</p>
+          <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '12px', letterSpacing: '4px', textTransform: 'uppercase', color: '#0ea5e9', marginBottom: '12px' }}>{POSITIONING.kicker}</p>
           {React.createElement(
             currentPage === 'blog' && selectedBlogPost ? 'p' : 'h1',
             { style: { fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 8vw, 64px)', fontWeight: 400, letterSpacing: '2px', margin: '0 0 16px', background: 'linear-gradient(135deg, #0f172a 0%, #0ea5e9 60%, #0f172a 100%)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 4s linear infinite' } },
             'Scrubbing off Calendar',
           )}
-          <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#475569', maxWidth: '500px', margin: '0 auto 24px' }}>Monthly view • Harmonic predictions • Boat scrubbing day finder</p>
+          <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '15px', color: '#475569', maxWidth: '560px', margin: '0 auto 24px', lineHeight: 1.6 }}>{POSITIONING.tagline}</p>
           
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(34, 197, 94, 0.12)', border: '1px solid rgba(34, 197, 94, 0.25)', color: '#15803d', padding: '8px 16px', borderRadius: '20px', fontFamily: "'Outfit', sans-serif", fontSize: '12px', letterSpacing: '1px' }}>
            Admiralty data connected
@@ -2399,9 +2438,15 @@ export default function TidalCalendarApp() {
               aria-current={currentPage === page ? 'page' : undefined}
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '10px 16px', borderRadius: '10px', border: '1px solid rgba(14,165,233,0.25)', background: currentPage === page ? '#e0f2fe' : '#ffffff', color: '#0f172a', cursor: 'pointer', fontFamily: "'Outfit', sans-serif", letterSpacing: '1px', boxShadow: '0 2px 8px rgba(15,23,42,0.06)', textDecoration: 'none', fontSize: '13.333px' }}
             >
-              {page === 'calendar' ? 'Calendar' : page === 'profile' ? 'Account' : page === 'about' ? 'Subscribe' : page === 'blog' ? 'Blog' : page === 'club' ? 'Club' : 'Admin'}
+              {page === 'calendar' ? 'Calendar' : page === 'profile' ? 'Account' : page === 'about' ? 'Plans' : page === 'blog' ? 'Blog' : page === 'club' ? 'Club dashboard' : 'Admin'}
             </a>
           ))}
+          <a
+            href="/clubs"
+            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '10px 16px', borderRadius: '10px', border: '1px solid rgba(14,165,233,0.25)', background: '#ffffff', color: '#0f172a', cursor: 'pointer', fontFamily: "'Outfit', sans-serif", letterSpacing: '1px', boxShadow: '0 2px 8px rgba(15,23,42,0.06)', textDecoration: 'none', fontSize: '13.333px' }}
+          >
+            For clubs
+          </a>
         </nav>
 
         {currentPage === 'about' && (
@@ -2509,7 +2554,7 @@ export default function TidalCalendarApp() {
 
             <div id="clubs" style={{ display: 'grid', gap: '8px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a', fontWeight: 600 }}>For sailing clubs</h3>
-              <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155', margin: 0 }}>{CLUB_PITCH}</p>
+              <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155', margin: 0 }}>{CLUB_PITCH} <a href="/clubs" style={{ color: '#0ea5e9' }}>How the club tier works</a>.</p>
               {CLUB_PROOF.clubs?.length > 0 && (
                 <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#0f172a', margin: 0 }}>
                   <strong>Clubs publishing their scrub windows here:</strong> {CLUB_PROOF.clubs.map((c) => c.name).join(', ')}.
@@ -4327,11 +4372,23 @@ export default function TidalCalendarApp() {
 
         {/* Empty State */}
         {currentPage === 'calendar' && !selectedStation && (
-          <div style={{ textAlign: 'center', padding: '80px 24px' }}>
-            <div style={{ fontSize: '64px', marginBottom: '24px' }}>🌊</div>
-            <h3 style={{ fontSize: '24px', fontWeight: 400, marginBottom: '12px' }}>Select a Tidal Station</h3>
-            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '15px', color: '#64748b', maxWidth: '400px', margin: '0 auto' }}>Choose a station to view monthly tide times and find the best days for scrubbing your boat.</p>
+          <div style={{ textAlign: 'center', padding: '40px 24px 60px' }}>
+            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 5vw, 40px)', fontWeight: 600, margin: '0 0 12px', color: '#0f172a' }}>{POSITIONING.headline}</h2>
+            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '16px', color: '#1e293b', maxWidth: '640px', margin: '0 auto 16px', lineHeight: 1.6 }}>{POSITIONING.subhead}</p>
+            <ul style={{ listStyle: 'none', padding: 0, margin: '0 auto 20px', maxWidth: '560px', display: 'grid', gap: '6px', textAlign: 'left', fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#1e293b' }}>
+              {POSITIONING.proofPoints.map((pt) => <li key={pt} style={{ paddingLeft: '22px', position: 'relative' }}><span style={{ position: 'absolute', left: 0, color: '#15803d', fontWeight: 700 }}>✓</span>{pt}</li>)}
+            </ul>
+            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '15px', color: '#64748b', maxWidth: '420px', margin: '0 auto' }}>Pick your tide station above to see this month's scrubbing mornings.</p>
             <ProductShot eager caption="What you get: the monthly calendar for your port with the 06:30-09:00 scrubbing mornings marked in green." />
+            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#475569', margin: '12px auto 0', maxWidth: '640px' }}>{POSITIONING.differentiator} <a href="/vs/easytide" style={{ color: '#0ea5e9' }}>Compare with EasyTide</a> · <a href="/vs/neaps" style={{ color: '#0ea5e9' }}>Compare with Neaps</a>.</p>
+          </div>
+        )}
+
+        {/* Every visitor sees the price with a checkout path, and the club pitch, under the calendar. */}
+        {currentPage === 'calendar' && !isEmbed && (
+          <div style={{ textAlign: 'center', padding: '8px 0 24px' }}>
+            {user?.subscription_status !== 'active' && user?.role !== 'subscriber' && <PlansStrip onSubscribe={goToSubscribe} />}
+            <ClubsTeaser />
           </div>
         )}
       </main>
@@ -4361,6 +4418,7 @@ export default function TidalCalendarApp() {
           <a href="/tides" style={{ color: '#0ea5e9' }}>All UK tide stations</a>
           <a href="/blog" onClick={handleNavClick('blog')} style={{ color: '#0ea5e9' }}>Blog</a>
           <a href="/about" onClick={handleNavClick('about')} style={{ color: '#0ea5e9' }}>Plans and pricing</a>
+          <a href="/clubs" style={{ color: '#0ea5e9' }}>For sailing clubs</a>
           <a href="/about#who-runs-this" style={{ color: '#0ea5e9' }}>Who runs this</a>
           <a href="/vs/easytide" style={{ color: '#0ea5e9' }}>vs EasyTide</a>
           <a href="/vs/neaps" style={{ color: '#0ea5e9' }}>vs Neaps</a>

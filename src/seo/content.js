@@ -116,3 +116,88 @@ export const COMPARISONS = {
     ],
   },
 };
+
+// Positioning. The job to be done is finding the mornings a boat can be scrubbed off, not reading
+// tide tables: tide apps show every high water, BoatScrubCalendar flags the ones in the 06:30-09:00
+// scrubbing window. Vocabulary is the owner's own: float on, grid, posts, dry out, ebb, flood, antifoul.
+export const POSITIONING = {
+  kicker: 'For UK boat owners who scrub their own hull.',
+  headline: 'Find the mornings you can scrub off.',
+  tagline: 'A tide table shows every high water. BoatScrubCalendar flags the mornings you can float on, dry out and scrub before the afternoon flood.',
+  subhead: 'Every UK Admiralty tide station, a monthly calendar, and a green marker on each morning with a high water between 06:30 and 09:00. Float on at the top of the tide, dry out on the grid or posts through the ebb, and be scrubbed and antifouled before the flood returns.',
+  proofPoints: [
+    'Official UK Hydrographic Office predictions for the next 7 days, free, no sign-in.',
+    'Scrubbing mornings flagged for the whole month, not just the next tide.',
+    'Clubs publish their scrub windows against the real tide and members book them.',
+  ],
+  differentiator: 'Neaps and EasyTide show the tides. Neither flags a scrubbing morning. BoatScrubCalendar does, for every UK station.',
+};
+
+// Price strip shown on the home page: the category convention is a visible price and a checkout path.
+export const PLANS = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: '£0',
+    period: 'No card, no sign-in',
+    points: ['Official Admiralty tides for the next 7 days', 'Monthly calendar with the scrubbing mornings flagged', 'Every UK tide station'],
+    ctaLabel: 'Choose your tide station',
+    ctaHref: '/tides',
+  },
+  {
+    id: 'subscriber',
+    name: 'Subscriber',
+    price: PRICING.priceLabel,
+    period: 'Billed once. Cancel any time.',
+    points: ['Official Admiralty tides for the whole year at your home port', 'Scrubbing day finder across all 365 days', 'PDF tide booklet for your port'],
+    ctaLabel: `Subscribe - ${PRICING.priceLabel}`,
+    ctaHref: '/account#subscribe',
+    featured: true,
+  },
+  {
+    id: 'club',
+    name: 'Sailing clubs',
+    price: 'Set up by email',
+    period: 'No fixed club price yet',
+    points: ['Publish scrub windows aligned to the tide', 'Members book posts or grid slots online', 'Admin approves, the diary retires'],
+    ctaLabel: 'How the club tier works',
+    ctaHref: '/clubs',
+  },
+];
+
+// The /clubs page: tide-aligned scrub-window booking for sailing clubs.
+export const CLUBS_PAGE = {
+  title: 'Scrub window booking for sailing clubs',
+  headline: 'Publish your club’s scrub windows against the real tide.',
+  lead: 'Race software plans racing and a static page lists the trolley or grid rules. Neither knows which mornings the tide allows. BoatScrubCalendar does. The club publishes its scrubbing posts or grid, the calendar finds the mornings with a high water between 06:30 and 09:00, and members book those mornings online.',
+  problemHeading: 'How most clubs ration the posts today',
+  problem: CLUB_PITCH,
+  steps: [
+    ['Register the club and its posts or grid', 'A club administrator creates the club, sets how many boats the posts or grid take at once, and names the home tide station.'],
+    ['Publish scrub windows on the right mornings', 'The calendar shows the mornings with a high water in the scrubbing window. The admin publishes windows on those dates with a capacity and a scrub duration.'],
+    ['Members book, the admin approves', 'Members sign in, see which mornings are free, and book a place. The admin approves or declines, and everyone gets the confirmation by email.'],
+  ],
+  memberHeading: 'What members see',
+  memberPoints: [
+    'The monthly tide calendar for the club’s station with the scrubbing mornings flagged.',
+    'The club’s published scrub windows, how many places are left, and a book button.',
+    'Their own bookings and a maintenance log with email reminders.',
+  ],
+  adminHeading: 'What the admin stops doing',
+  adminPoints: [
+    'Reading the tide tables for members who ask “when can I scrub?”.',
+    'Keeping the diary in the clubhouse and answering the same emails each spring.',
+    'Working out who asked first for the only good morning in March.',
+  ],
+  pricingHeading: 'What it costs',
+  pricing: 'There is no fixed club price yet. Clubs are set up by email: tell us how many posts or grid slots you have and roughly how many members scrub off, and we will set the club up with you. Members use their free accounts to book.',
+  faqs: [
+    ['Does the club need its own tide data?', 'No. The club picks its home tide station and BoatScrubCalendar supplies the UK Hydrographic Office predictions. The scrubbing mornings are flagged automatically.'],
+    ['Can the admin publish a window on any date?', 'Yes. The calendar highlights the mornings with a high water between 06:30 and 09:00, but the admin can publish a window on any date and set its own start time, duration and capacity.'],
+    ['How do members join the club on the site?', 'A member creates a free account and requests to join the club, or the admin sends an invite by email. The admin approves requests from the club dashboard.'],
+    ['What does it cost members?', 'Nothing. Booking a club scrub window works on a free account. The £5-a-year subscription is a separate, optional upgrade for year-long official tides and the PDF booklet.'],
+    ['We already use race-planning software. Does this replace it?', 'No. Race software schedules racing; BoatScrubCalendar schedules time on the grid or posts around the tide. The two sit side by side.'],
+  ],
+  ctaHeading: 'Set up your club',
+  ctaLine: 'Email us with the number of posts or grid slots and a rough member count. Setting up takes one exchange of emails.',
+};

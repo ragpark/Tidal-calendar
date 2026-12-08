@@ -9,7 +9,7 @@
 
 import { SEED_STATIONS, normalizeStationList } from './stations.js';
 import { SITE_NAME, SITE_ORIGIN, normalizePathname, parseRoute, pathForPage, slugify, stationPath } from './routes.js';
-import { CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, OPERATOR, ORGANIZATION, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, OPERATOR, ORGANIZATION, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
 import { createImageProbe, decorateArticleImages } from './imageMeta.js';
 
 const DEFAULT_DESCRIPTION = 'Find the best tide windows to scrub your boat. UK tide times for every Admiralty station, a monthly tide calendar and a boat scrubbing day planner built for UK boat owners.';
@@ -194,6 +194,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     ['/', 'Calendar'],
     ['/tides', 'Tide stations'],
     ['/blog', 'Blog'],
+    ['/clubs', 'Clubs'],
     ['/about', 'Plans'],
     ['/account', 'Account'],
   ];
@@ -201,9 +202,9 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   const chrome = (inner, { active = '/', brandAsHeading = true, showBlogLink = true } = {}) => `
 <div class="prerender">
   <header class="pr-header">
-    <p class="pr-kicker">For UK boat owners.</p>
+    <p class="pr-kicker">${escapeHtml(POSITIONING.kicker)}</p>
     ${brandAsHeading ? '<h1 class="pr-brand"><a href="/">Scrubbing off Calendar</a></h1>' : '<p class="pr-brand"><a href="/">Scrubbing off Calendar</a></p>'}
-    <p class="pr-tagline">Monthly view, harmonic predictions and a boat scrubbing day finder.</p>
+    <p class="pr-tagline">${escapeHtml(POSITIONING.tagline)}</p>
     <nav class="pr-nav" aria-label="Primary">
       ${NAV_LINKS.filter(([href]) => showBlogLink || href !== '/blog').map(([href, label]) => `<a href="${href}"${href === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
     </nav>
@@ -211,7 +212,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   <main class="pr-main">${inner}</main>
   <footer class="pr-footer">
     <p>Tide data from the <a href="https://admiraltyapi.portal.azure-api.net" rel="noopener noreferrer">UK Hydrographic Office</a>. Extended predictions use harmonic algorithms (M2/S2 constituents).</p>
-    <p><a href="/tides">All UK tide stations</a> · <a href="/blog">Blog</a> · <a href="/about">Plans and pricing</a> · <a href="/about#who-runs-this">Who runs this</a> · <a href="/datasets/">Open datasets</a> · <a href="/llms.txt">llms.txt</a></p>
+    <p><a href="/tides">All UK tide stations</a> · <a href="/blog">Blog</a> · <a href="/clubs">For sailing clubs</a> · <a href="/about">Plans and pricing</a> · <a href="/about#who-runs-this">Who runs this</a> · <a href="/datasets/">Open datasets</a> · <a href="/llms.txt">llms.txt</a></p>
     <p>Compare: <a href="/vs/easytide">BoatScrubCalendar vs EasyTide</a> · <a href="/vs/neaps">BoatScrubCalendar vs Neaps</a></p>
     <p>© Crown Copyright. Times shown in UK local time. Heights in metres above Chart Datum. Predictions beyond 7 days are estimates. They are not a substitute for official navigational publications.</p>
   </footer>
@@ -308,6 +309,30 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   <p class="pr-anchor">${escapeHtml(PRICING.anchorLine)}</p>
 </section>`;
 
+  // Visible price with a checkout path: the category convention, and already true of the Offer schema.
+  const plansStrip = ({ heading = 'What it costs' } = {}) => `
+<section class="pr-plans" id="pricing" aria-labelledby="pricing-heading">
+  <h2 id="pricing-heading">${escapeHtml(heading)}</h2>
+  <ul>
+    ${PLANS.map((plan) => `<li class="pr-plan${plan.featured ? ' pr-plan-featured' : ''}">
+      <h3>${escapeHtml(plan.name)}</h3>
+      <p class="pr-plan-price">${escapeHtml(plan.price)}</p>
+      <p class="pr-plan-period">${escapeHtml(plan.period)}</p>
+      <ul>${plan.points.map((pt) => `<li>${escapeHtml(pt)}.</li>`).join('')}</ul>
+      <p><a class="${plan.featured ? 'pr-cta' : 'pr-cta pr-cta-quiet'}" href="${plan.ctaHref}">${escapeHtml(plan.ctaLabel)}</a></p>
+    </li>`).join('')}
+  </ul>
+  <p class="pr-note">${escapeHtml(PRICING.guaranteeLine)} Payments by ${escapeHtml(PRICING.paymentProcessor)}.</p>
+</section>`;
+
+  const clubsTeaser = () => `
+<section class="pr-clubs-teaser" id="for-clubs">
+  <h2>For sailing clubs: scrub windows booked against the real tide</h2>
+  <p>${escapeHtml(CLUBS_PAGE.lead)}</p>
+  ${clubProofLine()}
+  <p><a class="pr-cta" href="/clubs">How the club tier works</a> <a class="pr-cta pr-cta-quiet" href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL}</a></p>
+</section>`;
+
   // -------------------------------------------------------------------------
   // Page builders. Each returns { title, description, canonicalPath, ogType, jsonLd: [], body, status, noindex }
   // -------------------------------------------------------------------------
@@ -320,10 +345,12 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     const posts = (await getBlogPosts()).slice(0, 4);
     const body = chrome(`
       <section class="pr-hero">
-        <h2>Boat scrubbing tide calendar for the UK</h2>
-        <p>Find the best tide windows to scrub your boat in minutes. BoatScrubCalendar combines UK Admiralty tide predictions with a simple monthly planner. The planner highlights mornings when high water falls between 06:30 and 09:00, the classic window for drying out on a scrubbing grid or posts.</p>
-        <p><a class="pr-cta" href="/tides">Choose your tide station</a></p>
+        <h2>${escapeHtml(POSITIONING.headline)}</h2>
+        <p class="pr-lede">${escapeHtml(POSITIONING.subhead)}</p>
+        <ul class="pr-proof">${POSITIONING.proofPoints.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}</ul>
+        <p><a class="pr-cta" href="/tides">Choose your tide station</a> <a class="pr-cta pr-cta-quiet" href="#pricing">Free, or ${escapeHtml(PRICING.priceLabel)}</a></p>
         ${productFigure({ eager: true })}
+        <p class="pr-note">${escapeHtml(POSITIONING.differentiator)} <a href="/vs/easytide">Compare with EasyTide</a> · <a href="/vs/neaps">Compare with Neaps</a>.</p>
       </section>
       <section>
         <h2>How the scrubbing day planner works</h2>
@@ -333,8 +360,9 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
           <li><strong>Official data plus harmonic predictions.</strong> The next 7 days use official UK Hydrographic Office tidal events. Later dates use M2/S2 harmonic estimates, with year-long Admiralty data for subscribers.</li>
           <li><strong>Club booking and reminders.</strong> Sailing clubs publish their scrub windows against the real tide and members book them online. Nobody has to ask by email and wait on the clubhouse diary. Members also get maintenance reminders by email.</li>
         </ul>
-        <p>Free for the next 7 days of official tides and the planner. ${escapeHtml(PRICING.priceLabel)} for the full year of official data. <a href="/about">See plans and pricing</a>.</p>
       </section>
+      ${plansStrip()}
+      ${clubsTeaser()}
       <section>
         <h2>Popular tide stations</h2>
         <ul class="pr-grid">${featured.map(stationCard).join('')}</ul>
@@ -628,7 +656,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <section><h3>Guest users (free)</h3><ul><li>Browse every UK tide station and set a home port without signing in.</li><li>Official UKHO tidal events for the next 7 days.</li><li>Free use of the scrubbing day finder and monthly harmonic calendar.</li></ul><p><a href="/tides">Try it now</a>, no card and no sign-in.</p></section>
       <section><h3>Signed-in users (free)</h3><ul><li>Maintenance log with email reminders before important dates.</li><li>Home-port preferences synced across devices.</li><li>Request to join a sailing club and book club scrub windows.</li></ul><p><a href="/account">Create a free account</a>, no card needed.</p></section>
       ${subscriberOfferBlock()}
-      <section id="clubs"><h3>Sailing clubs</h3><p>${escapeHtml(CLUB_PITCH)}</p><p>Club administrators register the club, define the scrubbing posts or grid, publish scrub windows aligned with the tides and manage member bookings and invites.</p>${clubProofLine()}<p><a href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL}</a> to set up your club; there is no fixed club price yet, so tell us how many posts and members you have.</p></section>
+      <section id="clubs"><h3>Sailing clubs</h3><p>${escapeHtml(CLUB_PITCH)}</p><p>Club administrators register the club, define the scrubbing posts or grid, publish scrub windows aligned with the tides and manage member bookings and invites. <a href="/clubs">How the club tier works</a>.</p>${clubProofLine()}<p><a href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL}</a> to set up your club; there is no fixed club price yet, so tell us how many posts and members you have.</p></section>
       ${testimonialsSection()}
       ${whoRunsThis()}
       <p><a class="pr-cta" href="/account">Create a free account</a></p>`, { active: '/about' });
@@ -653,6 +681,72 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
             availability: 'https://schema.org/InStock',
             priceSpecification: { '@type': 'UnitPriceSpecification', price: String(PRICING.subscriberPriceGbp), priceCurrency: 'GBP', billingDuration: 'P1Y' },
           },
+        }),
+      ],
+    };
+  };
+
+  // /clubs: the club tier, sold on the one thing race software and a static trolley page cannot do.
+  const clubsPage = () => {
+    const path = '/clubs';
+    const c = CLUBS_PAGE;
+    const body = chrome(`
+      <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Sailing clubs</span></nav>
+      <section class="pr-hero">
+        <h2>${escapeHtml(c.headline)}</h2>
+        <p class="pr-lede">${escapeHtml(c.lead)}</p>
+        <p><a class="pr-cta" href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL} to set up your club</a> <a class="pr-cta pr-cta-quiet" href="/account">Create a free account</a></p>
+        ${clubProofLine()}
+      </section>
+      <section>
+        <h2>${escapeHtml(c.problemHeading)}</h2>
+        <p>${escapeHtml(c.problem)}</p>
+      </section>
+      <section>
+        <h2>How it works</h2>
+        <ol class="pr-steps">${c.steps.map(([h, t]) => `<li><h3>${escapeHtml(h)}</h3><p>${escapeHtml(t)}</p></li>`).join('')}</ol>
+        ${productFigure({ caption: 'The club\u2019s home station, here Southampton. Green markers are the mornings a scrub window can be published against.' })}
+      </section>
+      <section class="pr-two-col">
+        <div><h2>${escapeHtml(c.memberHeading)}</h2><ul>${c.memberPoints.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}</ul></div>
+        <div><h2>${escapeHtml(c.adminHeading)}</h2><ul>${c.adminPoints.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}</ul></div>
+      </section>
+      <section id="club-pricing">
+        <h2>${escapeHtml(c.pricingHeading)}</h2>
+        <p>${escapeHtml(c.pricing)}</p>
+      </section>
+      <section>
+        <h2>Questions clubs ask</h2>
+        ${c.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}
+      </section>
+      <section class="pr-price" id="club-cta">
+        <h3>${escapeHtml(c.ctaHeading)}</h3>
+        <p>${escapeHtml(c.ctaLine)}</p>
+        <p><a class="pr-cta" href="mailto:${CONTACT_EMAIL}?subject=Club%20enquiry">Email ${CONTACT_EMAIL}</a></p>
+      </section>`, { active: '/clubs' });
+    return {
+      title: pageTitle(['Scrub Window Booking for Sailing Clubs', 'Sailing Clubs'], { source: path }),
+      description: truncate('Publish your club\u2019s scrub windows against the real tide. Members see which mornings are free and book posts or grid slots online; the admin approves and the clubhouse diary retires. Set up by email.', 158),
+      canonicalPath: path,
+      static: true,
+      body,
+      jsonLd: [
+        breadcrumbs([['Home', '/'], ['Sailing clubs', path]]),
+        jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: `${SITE_NAME} for sailing clubs`,
+          serviceType: 'Tide-aligned scrub window booking for sailing clubs',
+          url: `${SITE_ORIGIN}${path}`,
+          areaServed: 'GB',
+          provider: { '@id': ORG_ID },
+          audience: { '@type': 'Audience', audienceType: 'Sailing clubs and boat clubs with scrubbing posts or a grid' },
+          description: c.lead,
+        }),
+        jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: c.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
         }),
       ],
     };
@@ -774,7 +868,31 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
 .pr-main h3{font-size:18px;margin:20px 0 6px}
 .pr-main p,.pr-main li{font-size:15px;color:#334155}
 .pr-hero{background:#fff;border:1px solid rgba(15,23,42,.06);border-radius:16px;padding:24px;box-shadow:0 10px 30px rgba(15,23,42,.08)}
-.pr-cta{display:inline-block;padding:12px 20px;border-radius:10px;background:#0ea5e9;color:#fff !important;text-decoration:none;font-weight:500}
+.pr-hero h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(28px,5vw,40px);font-weight:600;margin:0 0 12px}
+.pr-lede{font-size:17px;color:#1e293b}
+.pr-proof{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:6px}
+.pr-proof li{padding-left:22px;position:relative}
+.pr-proof li::before{content:'✓';position:absolute;left:0;color:#15803d;font-weight:700}
+.pr-cta{display:inline-block;padding:12px 20px;border-radius:10px;background:#0ea5e9;color:#fff !important;text-decoration:none;font-weight:500;margin:0 8px 8px 0}
+.pr-cta-quiet{background:#fff;color:#0f172a !important;border:1px solid rgba(14,165,233,.4)}
+.pr-plans ul{list-style:none;padding:0;margin:0}
+.pr-plans>ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pr-plan{background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column}
+.pr-plan-featured{border:2px solid #0ea5e9}
+.pr-plan h3{margin:0 0 4px;font-size:16px;letter-spacing:1px;text-transform:uppercase;color:#0369a1}
+.pr-plan-price{font-family:'Cormorant Garamond',Georgia,serif;font-size:36px;font-weight:600;margin:0;color:#0f172a}
+.pr-plan-period{font-size:13px;color:#475569;margin:0 0 10px}
+.pr-plan ul{display:grid;gap:4px;flex:1;margin-bottom:12px}
+.pr-plan li{font-size:14px;padding-left:18px;position:relative}
+.pr-plan li::before{content:'•';position:absolute;left:4px;color:#0ea5e9}
+.pr-plan p:last-child{margin:0}
+.pr-clubs-teaser{background:#f0f9ff;border:1px solid #bae6fd;border-radius:16px;padding:20px 24px;margin:24px 0}
+.pr-steps{counter-reset:step;list-style:none;padding:0;display:grid;gap:12px}
+.pr-steps li{counter-increment:step;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px 16px 14px 56px;position:relative}
+.pr-steps li::before{content:counter(step);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:#0ea5e9;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center}
+.pr-steps h3{margin:0 0 4px;font-size:17px}
+.pr-steps p{margin:0}
+.pr-two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .pr-grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .pr-grid li{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px}
 .pr-grid small{display:block;color:#64748b;font-size:12px}
@@ -877,6 +995,11 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         return page;
       }
       case 'about': return aboutPage();
+      case 'clubs': {
+        const page = clubsPage();
+        if (normalizePathname(pathname) !== page.canonicalPath) page.redirectTo = page.canonicalPath;
+        return page;
+      }
       case 'author': return authorPage(route.authorSlug);
       case 'vs': {
         const cmp = COMPARISONS[route.vsSlug];
@@ -931,6 +1054,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       url('/tides', { changefreq: 'weekly', priority: '0.9' }),
       url('/blog', { lastmod: dateOf(posts[0]?.updatedAt || posts[0]?.publishedAt) || CONTENT_LAST_UPDATED, changefreq: 'weekly', priority: '0.8' }),
       url('/about', { changefreq: 'monthly', priority: '0.6' }),
+      url('/clubs', { changefreq: 'monthly', priority: '0.7' }),
       ...(authorPath ? [url(authorPath, { changefreq: 'monthly', priority: '0.5' })] : []),
       ...Object.values(COMPARISONS).map((cmp) => url(`/vs/${cmp.slug}`, { changefreq: 'monthly', priority: '0.6' })),
       url('/datasets/', { changefreq: 'monthly', priority: '0.6' }),
@@ -947,7 +1071,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     return [
       `# ${SITE_NAME}`,
       '',
-      '> BoatScrubCalendar is a UK tide-planning web app for boat owners. It shows tide times for every UK Hydrographic Office tide station and a monthly tide calendar. It flags the best mornings to scrub a boat: a high water between 06:30 and 09:00. Sailing clubs can publish and book scrub windows.',
+      `> ${POSITIONING.tagline} It covers every UK Hydrographic Office tide station with a monthly calendar. A scrubbing morning is a high water between 06:30 and 09:00. Sailing clubs publish scrub windows against the tide and members book them.`,
       '',
       '## Key facts',
       `- Production URL: ${SITE_ORIGIN}/`,
@@ -966,7 +1090,8 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       `- [Home and calendar](${SITE_ORIGIN}/): interactive monthly tide calendar and scrubbing day planner`,
       `- [Tide station index](${SITE_ORIGIN}/tides): all ${stations.length} UK tide stations, grouped by country`,
       `- [Blog](${SITE_ORIGIN}/blog): guides on scrubbing, antifouling and seasonal maintenance`,
-      `- [Plans and pricing](${SITE_ORIGIN}/about)`,
+      `- [Plans and pricing](${SITE_ORIGIN}/about): free tier, ${PRICING.priceLabel} subscription`,
+      `- [For sailing clubs](${SITE_ORIGIN}/clubs): clubs publish scrub windows aligned to the tide and members book them`,
       ...Object.values(COMPARISONS).map((cmp) => `- [${cmp.title}](${SITE_ORIGIN}/vs/${cmp.slug}): ${truncate(cmp.summary, 140)}`),
       `- [Datasets](${SITE_ORIGIN}/datasets/): machine-readable scrub window data (JSON, CSV)`,
       `- [Sitemap](${SITE_ORIGIN}/sitemap.xml)`,
