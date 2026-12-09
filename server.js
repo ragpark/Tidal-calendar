@@ -168,15 +168,28 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 const isForwardedHttps = (req) => req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
 const isForwardedHttp = (req) => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'http';
+const EMBED_FLAG_VALUES = new Set(['1', 'true', 'yes', 'y']);
+const isEmbedRequest = (req) => {
+  if (req.method !== 'GET' || req.path !== '/') return false;
+  const flag = String(req.query.embed || req.query.widget || '').toLowerCase();
+  return EMBED_FLAG_VALUES.has(flag);
+};
 app.use((req, res, next) => {
   if (process.env.NODE_ENV === 'production' && isForwardedHttp(req) && req.method === 'GET' && req.path !== '/health') {
     return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
   }
   if (isForwardedHttps(req)) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('X-Frame-Options', 'SAMEORIGIN');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.set('Content-Security-Policy-Report-Only', CONTENT_SECURITY_POLICY);
+  // The club widget (/?embed=1 or /?widget=1) is meant to be framed by other sites, including Wix,
+  // which nests it inside its own sandbox frame. Every other page stays same-origin only.
+  if (isEmbedRequest(req)) {
+    res.set('Content-Security-Policy', 'frame-ancestors *');
+    res.set('Content-Security-Policy-Report-Only', CONTENT_SECURITY_POLICY.replace("frame-ancestors 'self'", 'frame-ancestors *'));
+  } else {
+    res.set('X-Frame-Options', 'SAMEORIGIN');
+    res.set('Content-Security-Policy-Report-Only', CONTENT_SECURITY_POLICY);
+  }
   return next();
 });
 
