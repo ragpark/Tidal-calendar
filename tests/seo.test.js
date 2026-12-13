@@ -167,7 +167,7 @@ test('plans page prints the price, billing period, subscribe path and guarantees
   assert.match(html, /fraction of a club pressure scrub/);
   assert.match(html, /Payments by Stripe/);
   assert.match(html, /id="who-runs-this"/);
-  assert.match(html, /hello@boatscrub\.com/);
+  assert.match(html, /hello@boatscrubcalendar\.com/);
   assert.match(html, /"@type":"Product"/);
   assert.match(html, /"billingDuration":"P1Y"/);
 });
@@ -337,7 +337,7 @@ test('clubs page is static, indexable, sells tide-aligned booking and carries Se
   assert.match(html, /<ol class="pr-steps">/);
   assert.match(html, /"@type":"Service"/);
   assert.match(html, /"@type":"FAQPage"/);
-  assert.match(html, /mailto:hello@boatscrub\.com\?subject=Club%20enquiry/);
+  assert.match(html, /mailto:hello@boatscrubcalendar\.com\?subject=Club%20enquiry/);
   assert.match(html, /src="\/assets\/analytics\.js"/, 'static page loads analytics, not the app bundle');
   assert.doesNotMatch(html, /src="\/assets\/bundle\.js"/);
   assert.equal(parseRoute('/for-clubs').page, 'clubs');

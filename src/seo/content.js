@@ -12,7 +12,7 @@ export const PRICING = {
   paymentProcessor: 'Stripe',
 };
 
-export const CONTACT_EMAIL = 'hello@boatscrub.com';
+export const CONTACT_EMAIL = 'hello@boatscrubcalendar.com';
 
 // Product screenshot used in the hero, on the plans page and in the empty-calendar state.
 export const PRODUCT_SHOT = {
