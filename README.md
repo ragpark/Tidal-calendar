@@ -97,7 +97,7 @@ Set these environment variables (Railway-friendly, no SMTP):
 | Variable | Required | Description |
 | --- | --- | --- |
 | `RESEND_API_KEY` | ✅ | Resend API key for sending transactional emails. |
-| `EMAIL_FROM` | ➖ | From address (default: `Your App <no-reply@yourdomain.com>`). |
+| `EMAIL_FROM` | ➖ | From address (default: `BoatScrubCalendar <hello@boatscrubcalendar.com>`). Keep the same address as `CONTACT_EMAIL` in `src/seo/content.js`; every email also carries it as reply-to, so hello@boatscrubcalendar.com is the only address customers see. |
 | `PUBLIC_APP_URL` | ✅ | Base URL for building reset links (e.g. `https://myapp.com`). |
 | `RESEND_USE_TEMPLATES` | ➖ | Set to `true` to use Resend templates. |
 | `RESEND_WELCOME_TEMPLATE_ID` | ➖ | Template id for welcome email (required if templates enabled). |

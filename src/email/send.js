@@ -1,11 +1,12 @@
 import {
   resend,
   EMAIL_FROM,
+  EMAIL_REPLY_TO,
   RESEND_USE_TEMPLATES,
   RESEND_WELCOME_TEMPLATE_ID,
   RESEND_RESET_TEMPLATE_ID,
 } from './resendClient.js';
-import { buildWelcomeEmail, buildPasswordResetEmail } from './templates.js';
+import { buildWelcomeEmail, buildPasswordResetEmail, contactFooterText } from './templates.js';
 
 const ensureTemplateId = (templateId, label) => {
   if (!templateId) {
@@ -32,6 +33,8 @@ export const sendWelcomeEmail = async ({ to, firstName, resetUrl }) => {
     ensureTemplateId(RESEND_WELCOME_TEMPLATE_ID, 'Welcome');
     const result = await resend.emails.send({
       from: EMAIL_FROM,
+    reply_to: EMAIL_REPLY_TO,
+      reply_to: EMAIL_REPLY_TO,
       to,
       subject,
       template_id: RESEND_WELCOME_TEMPLATE_ID,
@@ -42,6 +45,7 @@ export const sendWelcomeEmail = async ({ to, firstName, resetUrl }) => {
 
   const result = await resend.emails.send({
     from: EMAIL_FROM,
+    reply_to: EMAIL_REPLY_TO,
     to,
     subject,
     html,
@@ -57,6 +61,8 @@ export const sendPasswordResetEmail = async ({ to, resetUrl }) => {
     ensureTemplateId(RESEND_RESET_TEMPLATE_ID, 'Password reset');
     const result = await resend.emails.send({
       from: EMAIL_FROM,
+    reply_to: EMAIL_REPLY_TO,
+      reply_to: EMAIL_REPLY_TO,
       to,
       subject,
       template_id: RESEND_RESET_TEMPLATE_ID,
@@ -67,6 +73,7 @@ export const sendPasswordResetEmail = async ({ to, resetUrl }) => {
 
   const result = await resend.emails.send({
     from: EMAIL_FROM,
+    reply_to: EMAIL_REPLY_TO,
     to,
     subject,
     html,
@@ -78,9 +85,10 @@ export const sendPasswordResetEmail = async ({ to, resetUrl }) => {
 export const sendMaintenanceReminderEmail = async ({ to, subject, text }) => {
   const result = await resend.emails.send({
     from: EMAIL_FROM,
+    reply_to: EMAIL_REPLY_TO,
     to,
     subject,
-    text,
+    text: `${text}${contactFooterText()}`,
   });
   return handleSendResult('maintenance reminder', result);
 };

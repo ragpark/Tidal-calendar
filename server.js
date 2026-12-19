@@ -1741,7 +1741,7 @@ const buildMaintenanceReminderEmail = ({ log, user }) => {
   if (log.notes) {
     bodyLines.push(`• Notes: ${log.notes}`);
   }
-  bodyLines.push('', 'You can edit or delete this task in Tidal Calendar before it is due.');
+  bodyLines.push('', 'You can edit or delete this task in BoatScrubCalendar before it is due.');
   return { subject, text: bodyLines.join('\n') };
 };
 
