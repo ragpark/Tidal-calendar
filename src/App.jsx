@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ScrubAdvisorChatbot from './chatbot/ScrubAdvisorChatbot';
 import { parseRoute, pathForPage, stationPath, SITE_NAME } from './seo/routes';
 import { SEED_STATIONS, normalizeStationList } from './seo/stations';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, siteAuthor } from './seo/content';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, USER_PROOF, siteAuthor } from './seo/content';
 import { analytics } from '@heycatch/sdk';
 
 const planForAccount = (account) => {
@@ -25,12 +25,74 @@ const identifyAccount = (account) => {
 
 // Product screenshot shown in the hero/empty state and on the plans page (shared with the server renderer).
 // Visible price with a checkout path (the category convention). Mirrors plansStrip() in src/seo/render.js.
+const PlanBadge = ({ text }) => (
+  <p style={{ display: 'inline-block', justifySelf: 'start', margin: '0 0 8px', padding: '3px 10px', borderRadius: '999px', background: '#0ea5e9', color: '#fff', fontSize: '12px', fontWeight: 600, letterSpacing: '0.3px', fontFamily: "'Outfit', sans-serif" }}>{text}</p>
+);
+
+// Guest, signed-in and subscriber side by side. Mirrors planComparisonTable() in src/seo/render.js.
+const PlanComparisonTable = () => (
+  <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginTop: '16px' }}>
+    <table style={{ width: '100%', minWidth: '480px', borderCollapse: 'collapse', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '12px', overflow: 'hidden', fontSize: '14px', fontFamily: "'Outfit', sans-serif", color: '#1e293b', textAlign: 'left' }}>
+      <caption style={{ captionSide: 'top', textAlign: 'left', fontSize: '14px', color: '#334155', padding: '0 0 8px' }}>What each tier includes. Sailing clubs are set up by email: <a href="/clubs" style={{ color: '#0284c7' }}>how the club tier works</a>.</caption>
+      <thead>
+        <tr>
+          <th scope="col" style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', background: '#f1f5f9' }} />
+          {PLAN_COMPARISON.columns.map((c, i) => <th key={c} scope="col" style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', background: i === 2 ? '#e0f2fe' : '#f1f5f9' }}>{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {PLAN_COMPARISON.rows.map(([k, ...cells]) => (
+          <tr key={k}>
+            <th scope="row" style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', fontWeight: 500 }}>{k}</th>
+            {cells.map((c, i) => <td key={i} style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', background: i === 2 ? '#f0f9ff' : 'transparent' }}>{c}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+// Owner count once there is one worth printing; nothing while USER_PROOF.count is 0.
+const UserProofLine = () => (USER_PROOF.count > 0
+  ? <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '15px', color: '#0f172a', margin: '12px 0 0', textAlign: 'center' }}><strong>{USER_PROOF.count.toLocaleString('en-GB')} {USER_PROOF.noun}</strong> plan their scrub mornings here.</p>
+  : null);
+
+// Named-owner quotes. Renders nothing until TESTIMONIALS holds real quotes.
+const Testimonials = () => (TESTIMONIALS.length > 0 ? (
+  <section aria-labelledby="owners-say" style={{ margin: '24px auto 0', maxWidth: '1000px', textAlign: 'left', display: 'grid', gap: '8px' }}>
+    <h2 id="owners-say" style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '26px', fontWeight: 600, margin: 0, color: '#0f172a' }}>What owners say</h2>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+      {TESTIMONIALS.map((t, i) => (
+        <blockquote key={i} style={{ margin: 0, background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '14px 16px', fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155' }}>
+          <p style={{ margin: '0 0 8px' }}>“{t.quote}”</p>
+          <footer style={{ fontSize: '13px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {t.photoUrl && <img src={t.photoUrl} alt={t.name} width={40} height={40} loading="lazy" style={{ borderRadius: '50%' }} />}
+            <span><strong>{t.name}</strong>{t.boatOrClub ? `, ${t.boatOrClub}` : ''}</span>
+          </footer>
+        </blockquote>
+      ))}
+    </div>
+  </section>
+) : null);
+
+const profileLabel = (url) => {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    if (/linkedin\.com$/.test(host)) return 'LinkedIn';
+    if (/^(x|twitter)\.com$/.test(host)) return 'X';
+    if (/github\.com$/.test(host)) return 'GitHub';
+    if (/youtube\.com$/.test(host)) return 'YouTube';
+    return host;
+  } catch { return url; }
+};
+
 const PlansStrip = ({ onSubscribe, heading = 'What it costs' }) => (
   <section id="pricing" aria-labelledby="pricing-heading" style={{ margin: '32px auto 0', maxWidth: '1000px', textAlign: 'left' }}>
     <h2 id="pricing-heading" style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '28px', fontWeight: 600, margin: '0 0 12px', color: '#0f172a', textAlign: 'center' }}>{heading}</h2>
     <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
       {PLANS.map((plan) => (
-        <li key={plan.id} style={{ background: '#fff', border: plan.featured ? '2px solid #0ea5e9' : '1px solid #cbd5e1', borderRadius: '14px', padding: '18px 20px', display: 'flex', flexDirection: 'column', fontFamily: "'Outfit', sans-serif" }}>
+        <li key={plan.id} aria-label={plan.featured ? 'Recommended plan' : undefined} style={{ background: '#fff', border: plan.featured ? '2px solid #0ea5e9' : '1px solid #cbd5e1', boxShadow: plan.featured ? '0 0 0 4px rgba(14,165,233,0.15)' : 'none', borderRadius: '14px', padding: '18px 20px', display: 'flex', flexDirection: 'column', fontFamily: "'Outfit', sans-serif" }}>
+          {plan.badge && <span style={{ alignSelf: 'flex-start', margin: '0 0 8px', padding: '3px 10px', borderRadius: '999px', background: '#0ea5e9', color: '#fff', fontSize: '12px', fontWeight: 600, letterSpacing: '0.3px' }}>{plan.badge}</span>}
           <h3 style={{ margin: '0 0 4px', fontSize: '14px', letterSpacing: '1px', textTransform: 'uppercase', color: '#0369a1' }}>{plan.name}</h3>
           <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '36px', fontWeight: 600, margin: 0, color: '#0f172a' }}>{plan.price}</p>
           <p style={{ fontSize: '13px', color: '#475569', margin: '0 0 10px' }}>{plan.period}</p>
@@ -48,6 +110,8 @@ const PlansStrip = ({ onSubscribe, heading = 'What it costs' }) => (
       ))}
     </ul>
     <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#475569', textAlign: 'center', margin: '12px 0 0' }}>{PRICING.guaranteeLine} Payments by {PRICING.paymentProcessor}.</p>
+    <UserProofLine />
+    <PlanComparisonTable />
   </section>
 );
 
@@ -2514,7 +2578,8 @@ export default function TidalCalendarApp() {
                   },
                 },
               ].map((card, idx) => (
-                <div key={idx} id={card.highlight ? 'subscriber-plan' : undefined} style={{ background: card.highlight ? '#ffffff' : '#f8fafc', border: card.highlight ? '2px solid #0ea5e9' : '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', boxShadow: '0 4px 12px rgba(15,23,42,0.06)', display: 'grid', gap: '8px' }}>
+                <div key={idx} id={card.highlight ? 'subscriber-plan' : undefined} aria-label={card.highlight ? 'Recommended plan' : undefined} style={{ background: card.highlight ? '#ffffff' : '#f8fafc', border: card.highlight ? '2px solid #0ea5e9' : '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', boxShadow: card.highlight ? '0 0 0 4px rgba(14,165,233,0.15), 0 4px 12px rgba(15,23,42,0.06)' : '0 4px 12px rgba(15,23,42,0.06)', display: 'grid', gap: '8px' }}>
+                  {card.highlight && <PlanBadge text={PLANS.find((p) => p.featured)?.badge || 'Recommended'} />}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '18px' }}>{card.emoji}</span>
                     <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a', fontWeight: 600 }}>{card.title}</h3>
@@ -2527,7 +2592,8 @@ export default function TidalCalendarApp() {
                     style={{
                       marginTop: '4px',
                       justifySelf: 'start',
-                      padding: '8px 12px',
+                      minHeight: '44px',
+                      padding: '10px 14px',
                       borderRadius: '8px',
                       border: '1px solid #0ea5e9',
                       background: '#e0f2fe',
@@ -2548,6 +2614,9 @@ export default function TidalCalendarApp() {
               <p style={{ margin: 0, fontStyle: 'italic' }}>{PRICING.anchorLine}</p>
             </div>
 
+            <PlanComparisonTable />
+            <Testimonials />
+
             <div style={{ background: '#ecfdf3', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '14px', fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#166534' }}>
               <strong style={{ color: '#15803d' }}>Data transparency:</strong> UKHO actual data is shown for all users wherever returned by the API. Predicted tide times/heights appear only when UKHO events are unavailable for a date.
             </div>
@@ -2567,28 +2636,17 @@ export default function TidalCalendarApp() {
               )}
             </div>
 
-            {TESTIMONIALS.length > 0 && (
-              <div style={{ display: 'grid', gap: '8px' }}>
-                <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a', fontWeight: 600 }}>What owners say</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-                  {TESTIMONIALS.map((t, i) => (
-                    <blockquote key={i} style={{ margin: 0, background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '14px 16px', fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155' }}>
-                      <p style={{ margin: '0 0 8px' }}>“{t.quote}”</p>
-                      <footer style={{ fontSize: '13px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {t.photoUrl && <img src={t.photoUrl} alt={t.name} width={40} height={40} loading="lazy" style={{ borderRadius: '50%' }} />}
-                        <span><strong>{t.name}</strong>{t.boatOrClub ? `, ${t.boatOrClub}` : ''}</span>
-                      </footer>
-                    </blockquote>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div id="who-runs-this" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', display: 'grid', gap: '8px', scrollMarginTop: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a', fontWeight: 600 }}>Who runs this</h3>
               {OPERATOR.photoUrl && <img src={OPERATOR.photoUrl} alt={OPERATOR.name || 'The person who runs BoatScrubCalendar'} width={96} height={96} loading="lazy" style={{ borderRadius: '50%' }} />}
               {OPERATOR.name && <p style={{ margin: 0, fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#0f172a' }}><strong>{OPERATOR.name}</strong></p>}
               {OPERATOR.story && <p style={{ margin: 0, fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155' }}>{OPERATOR.story}</p>}
+              {OPERATOR.sameAs?.length > 0 && (
+                <p style={{ margin: 0, fontFamily: "'Outfit', sans-serif", fontSize: '14px' }}>
+                  {OPERATOR.sameAs.map((url, i) => <span key={url}>{i > 0 ? ' · ' : ''}<a href={url} rel="me noopener noreferrer" style={{ color: '#0284c7' }}>{profileLabel(url)}</a></span>)}
+                </p>
+              )}
               <p style={{ margin: 0, fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155' }}>
                 BoatScrubCalendar is an independent UK site, not part of the UK Hydrographic Office. Tide data is licensed from the Admiralty Tidal API and shown with Crown Copyright. Payments are handled by {PRICING.paymentProcessor}; we never see your card details.
               </p>
@@ -3552,14 +3610,14 @@ export default function TidalCalendarApp() {
                         ) : (
                           <button
                             onClick={() => applySelectedStation(selectedStation.id)}
-                            style={{ padding: '8px 12px', background: '#0ea5e9', border: '1px solid #0284c7', borderRadius: '12px', color: '#ffffff', fontFamily: "'Outfit', sans-serif", fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                            style={{ minHeight: '44px', padding: '8px 12px', background: '#0ea5e9', border: '1px solid #0284c7', borderRadius: '12px', color: '#ffffff', fontFamily: "'Outfit', sans-serif", fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                           >
                             Set as home port
                           </button>
                         )}
                         <div style={{ display: 'flex', gap: '8px', background: 'rgba(14,165,233,0.08)', padding: '4px', borderRadius: '12px', flexWrap: 'wrap' }}>
                           {['monthly', 'scrubbing', ...(canAccessMyClubCalendar ? ['my_club'] : [])].map(mode => (
-                            <button key={mode} className="view-btn" onClick={() => setViewMode(mode)} style={{ padding: '10px 18px', background: viewMode === mode ? '#0ea5e9' : mode === 'scrubbing' ? '#dbeafe' : 'transparent', border: 'none', borderRadius: '8px', color: viewMode === mode ? '#ffffff' : mode === 'scrubbing' ? '#1d4ed8' : '#475569', cursor: 'pointer', fontFamily: "'Outfit', sans-serif", fontSize: '12px', fontWeight: 700, transition: 'all 0.3s' }}>
+                            <button key={mode} className="view-btn" onClick={() => setViewMode(mode)} style={{ minHeight: '44px', padding: '10px 18px', background: viewMode === mode ? '#0ea5e9' : mode === 'scrubbing' ? '#dbeafe' : 'transparent', border: 'none', borderRadius: '8px', color: viewMode === mode ? '#ffffff' : mode === 'scrubbing' ? '#1d4ed8' : '#475569', cursor: 'pointer', fontFamily: "'Outfit', sans-serif", fontSize: '12px', fontWeight: 700, transition: 'all 0.3s' }}>
                               {mode === 'monthly' ? '📅 Month view' : mode === 'scrubbing' ? '🧽 Scrubbing Day Finder' : '🏟️ My Club'}
                             </button>
                           ))}
@@ -4382,9 +4440,11 @@ export default function TidalCalendarApp() {
         {currentPage === 'calendar' && !selectedStation && (
           <div style={{ textAlign: 'center', padding: '40px 24px 60px' }}>
             <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 5vw, 40px)', fontWeight: 600, margin: '0 0 12px', color: '#0f172a' }}>{POSITIONING.headline}</h2>
-            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '16px', color: '#1e293b', maxWidth: '640px', margin: '0 auto 16px', lineHeight: 1.6 }}>{POSITIONING.subhead}</p>
+            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '16px', color: '#1e293b', maxWidth: '640px', margin: '0 auto 10px', lineHeight: 1.6 }}>{POSITIONING.subhead}</p>
+            <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#475569', maxWidth: '640px', margin: '0 auto 16px', lineHeight: 1.6 }}>{POSITIONING.notFor}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 auto 20px', maxWidth: '560px', display: 'grid', gap: '6px', textAlign: 'left', fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#1e293b' }}>
               {POSITIONING.proofPoints.map((pt) => <li key={pt} style={{ paddingLeft: '22px', position: 'relative' }}><span style={{ position: 'absolute', left: 0, color: '#15803d', fontWeight: 700 }}>✓</span>{pt}</li>)}
+              <li style={{ paddingLeft: '22px', position: 'relative' }}><span style={{ position: 'absolute', left: 0, color: '#15803d', fontWeight: 700 }}>✓</span>{POSITIONING.openData.text} - <a href={POSITIONING.openData.href} style={{ color: '#0ea5e9' }}>{POSITIONING.openData.linkText}</a>.</li>
             </ul>
             <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '15px', color: '#64748b', maxWidth: '420px', margin: '0 auto' }}>Pick your tide station above to see this month's scrubbing mornings.</p>
             <ProductShot eager caption="What you get: the monthly calendar for your port with the 06:30-09:00 scrubbing mornings marked in green." />
@@ -4396,6 +4456,7 @@ export default function TidalCalendarApp() {
         {currentPage === 'calendar' && !isEmbed && (
           <div style={{ textAlign: 'center', padding: '8px 0 24px' }}>
             {user?.subscription_status !== 'active' && user?.role !== 'subscriber' && <PlansStrip onSubscribe={goToSubscribe} />}
+            <Testimonials />
             <ClubsTeaser />
           </div>
         )}
@@ -4427,6 +4488,7 @@ export default function TidalCalendarApp() {
           <a href="/blog" onClick={handleNavClick('blog')} style={{ color: '#0ea5e9' }}>Blog</a>
           <a href="/about" onClick={handleNavClick('about')} style={{ color: '#0ea5e9' }}>Plans and pricing</a>
           <a href="/clubs" style={{ color: '#0ea5e9' }}>For sailing clubs</a>
+          <a href="/scrubbing-grids-uk" style={{ color: '#0ea5e9' }}>Scrubbing grids in the UK</a>
           <a href="/about#who-runs-this" style={{ color: '#0ea5e9' }}>Who runs this</a>
           <a href="/vs/easytide" style={{ color: '#0ea5e9' }}>vs EasyTide</a>
           <a href="/vs/neaps" style={{ color: '#0ea5e9' }}>vs Neaps</a>

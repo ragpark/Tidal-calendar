@@ -9,6 +9,7 @@
 //   /about                 Product overview, plans and pricing
 //   /clubs                 Scrub-window booking for sailing clubs (server-rendered, static)
 //   /vs/:competitor        Comparison pages (server-rendered, static)
+//   /scrubbing-grids-uk    Category page: scrubbing grids and drying out in the UK (server-rendered)
 //   /author/:slug          Author page for the site's own articles (server-rendered, static)
 //   /account               Sign-in / profile (noindex)
 //   /club, /admin          Private dashboards (noindex)
@@ -81,6 +82,7 @@ export const parseRoute = (pathname = '/') => {
   }
   if (path === '/about' || path === '/pricing' || path === '/subscribe' || path === '/plans') return { ...base, page: 'about' };
   if (path === '/clubs' || path === '/for-clubs' || path === '/sailing-clubs') return { ...base, page: 'clubs' };
+  if (path === '/scrubbing-grids-uk' || path === '/scrubbing-grids') return { ...base, page: 'grids' };
   if (path.startsWith('/vs/')) {
     const slug = path.slice('/vs/'.length).split('/')[0];
     return { ...base, page: 'vs', vsSlug: slug || null, notFound: !slug };
@@ -95,4 +97,4 @@ export const parseRoute = (pathname = '/') => {
   return { ...base, notFound: true };
 };
 
-export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'clubs', 'vs', 'author'].includes(page);
+export const isIndexablePage = (page) => ['calendar', 'tides', 'blog', 'about', 'clubs', 'vs', 'author', 'grids'].includes(page);

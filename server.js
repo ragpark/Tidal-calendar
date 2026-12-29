@@ -3960,8 +3960,15 @@ const startServer = async () => {
     // Initialize database connection and schema in the background
     initializeDatabase();
 
-    // Warm the station catalogue used for crawlable station pages and the sitemap.
-    getSeoRenderer().then((renderer) => renderer.warm()).catch((err) => console.warn('SEO warm-up skipped:', err.message));
+    // Render the landing pages once so the first visitor gets a cached copy (this also loads the
+    // station catalogue used by station pages and the sitemap), then keep the home page fresh in the
+    // background so no request ever waits on a cold render of "/".
+    getSeoRenderer()
+      .then((renderer) => {
+        renderer.warm().catch(() => {});
+        setInterval(() => renderer.warm(['/']).catch(() => {}), 45 * 1000).unref();
+      })
+      .catch((err) => console.warn('SEO warm-up skipped:', err.message));
   } catch (err) {
     console.error('FATAL: Failed to start server');
     console.error('Error details:', err);

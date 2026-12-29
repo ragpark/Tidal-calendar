@@ -137,7 +137,8 @@ test('sitemap lists core pages, blog posts and every station', async () => {
   // llms.txt is not a web page and has no title; it is found at its well-known path, not via the sitemap.
   assert.doesNotMatch(xml, /llms\.txt/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/clubs<\/loc>/);
-  assert.equal((xml.match(/<url>/g) || []).length, 10 + posts.length + stations.length);
+  assert.equal((xml.match(/<url>/g) || []).length, 11 + posts.length + stations.length);
+  assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/scrubbing-grids-uk<\/loc>/);
   // Station pages carry no <lastmod>: it would move on every deploy and read as hundreds of new pages a week.
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/tides\/southampton-0240<\/loc><changefreq>daily<\/changefreq>/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/about<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><changefreq>monthly/);
@@ -317,8 +318,20 @@ test('page copy keeps sentences short enough to quote', async () => {
 
 test('home page leads with the scrubbing job, prints the price with a checkout path and sells the club tier', async () => {
   const { html } = await makeRenderer().render('/');
-  assert.match(html, /<h2>Find the mornings you can scrub off\.<\/h2>/);
+  assert.match(html, /<h1>Find the mornings you can scrub off\.<\/h1>/, 'the product definition is the h1');
+  assert.doesNotMatch(html, /<h1 class="pr-brand">/, 'the brand is not a second h1');
   assert.match(html, /float on, dry out and scrub before the afternoon flood/);
+  assert.match(html, /<p class="pr-not-for">If you pay a yard to lift out, or your boat is not on a UK station, a tide table will do/);
+  assert.match(html, /Your scrub-window data stays open - <a href="\/datasets\/">see the datasets<\/a>\./);
+  assert.match(html, /<h3>Will this still be here next season\?<\/h3>/);
+  assert.match(html, /"name":"Will this still be here next season\?"/, 'the abandonment answer is in the FAQ schema too');
+  assert.match(html, /<p class="pr-plan-badge">Recommended - most owners start here<\/p>/);
+  assert.match(html, /<table class="pr-table pr-tiers">/);
+  assert.match(html, /<th scope="col" class="pr-tier-featured">Subscriber \(£5 a year\)<\/th>/);
+  assert.match(html, /<th scope="row">PDF tide booklet for your port<\/th><td>No<\/td><td>No<\/td><td class="pr-tier-featured">Yes<\/td>/);
+  // Testimonials render between pricing and the club pitch once there are any; nothing is invented meanwhile.
+  assert.doesNotMatch(html, /What owners say/);
+  assert.doesNotMatch(html, /plan their scrub mornings here/);
   assert.match(html, /<section class="pr-plans" id="pricing"/);
   assert.match(html, /<p class="pr-plan-price">£5 a year<\/p>/);
   assert.match(html, /<a class="pr-cta" href="\/account#subscribe">Subscribe - £5 a year<\/a>/);
@@ -363,4 +376,32 @@ test('every article page shows a named author linked to an author page, mirrored
   assert.match(html, /Articles by BoatScrubCalendar/);
   assert.match(html, /"@type":"ProfilePage"/);
   assert.match(await renderer.sitemap(), /<loc>https:\/\/boatscrubcalendar\.com\/author\/boatscrubcalendar<\/loc>/);
+});
+
+test('plans page marks the recommended tier, compares the three personal tiers and keeps proof slots empty until filled', async () => {
+  const { html } = await makeRenderer().render('/about');
+  assert.match(html, /<section class="pr-price" id="subscribe" aria-label="Recommended plan">\s*<p class="pr-plan-badge">Recommended - most owners start here<\/p>/);
+  assert.match(html, /<table class="pr-table pr-tiers">/);
+  assert.match(html, /Who runs this/);
+  assert.doesNotMatch(html, /<p class="pr-profiles">/, 'no profile links while OPERATOR.sameAs is empty');
+  assert.doesNotMatch(html, /What owners say/);
+});
+
+test('scrubbing grids category page is indexable, links real stations by name and carries Article + FAQ schema', async () => {
+  const renderer = makeRenderer();
+  const { html, status } = await renderer.render('/scrubbing-grids-uk');
+  assert.equal(status, 200);
+  assert.match(html, /<title>Scrubbing Grids UK: Which Mornings Work \| BoatScrubCalendar<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/boatscrubcalendar\.com\/scrubbing-grids-uk" \/>/);
+  assert.match(html, /<h1 class="pr-article-title">Scrubbing grids and drying out in the UK: which mornings work<\/h1>/);
+  assert.match(html, /<a href="\/tides\/southampton-0240">Southampton<\/a>/);
+  assert.match(html, /<a href="\/tides\/calshot-castle-0240a">Calshot Castle<\/a>/);
+  assert.match(html, /<h2>Essex and Suffolk rivers<\/h2>\s*<p><a href="\/tides">Find your station in the full index<\/a>\.<\/p>/, 'no invented links when a station is not in the list');
+  assert.match(html, /<a href="\/clubs">The club tier: scrub windows booked against the tide<\/a>/);
+  assert.match(html, /"@type":"Article"/);
+  assert.match(html, /"@type":"FAQPage"/);
+  assert.doesNotMatch(html, /name="robots" content="noindex/);
+  assert.equal((await renderer.render('/scrubbing-grids')).status, 200, 'short alias answers too');
+  assert.match((await renderer.render('/')).html, /<a href="\/scrubbing-grids-uk">Scrubbing grids in the UK<\/a>/, 'linked from the footer');
+  assert.match(await renderer.llmsTxt(), /\/scrubbing-grids-uk\)/);
 });

@@ -165,6 +165,7 @@ text and links. The React app then mounts over the pre-rendered markup.
 | `/about` | Plans and pricing | ✅ |
 | `/vs/<competitor>` | Comparison pages (static, FAQ structured data) | ✅ |
 | `/clubs` | Club tier: tide-aligned scrub-window booking for sailing clubs (static, `Service` + FAQ structured data) | ✅ |
+| `/scrubbing-grids-uk` | Category page: scrubbing grids and drying out in the UK, linking the Solent and East Coast stations found in the live catalogue (`Article` + FAQ structured data) | ✅ |
 | `/author/<slug>` | Author page for the site's own articles (`ProfilePage` + `Person`); 404 until `OPERATOR.name` is set | ✅ |
 | `/account`, `/club`, `/admin` | Private dashboards | ❌ noindex |
 | `/sitemap.xml` | Generated from the live station catalogue and blog posts. `<lastmod>` is the real change date (`CONTENT_LAST_UPDATED` for site copy, the article's edit date for posts, none for station pages), never the build date | – |
@@ -191,6 +192,13 @@ Rules the renderer enforces (from the HeyCatch SEO audit):
   ` | BoatScrubCalendar` only where it fits; over-long titles are logged, never cut.
 - **Organization** JSON-LD (`@id` `https://boatscrubcalendar.com/#organization`) is on every page and
   is the `publisher` everywhere. Add the company's profiles to `ORGANIZATION.sameAs` in `content.js`.
+- **Proof slots** in `content.js` render nothing until filled, so nothing is invented: `TESTIMONIALS`
+  (named-owner quotes, shown between pricing and the club pitch on `/` and under the Subscribers
+  tier on `/about`), `USER_PROOF` (an owner count under the price strip), `CLUB_PROOF` (named clubs)
+  and `OPERATOR.sameAs` (profile links in "Who runs this").
+- **Rendered pages** are cached for a minute and then served stale while a fresh render runs in the
+  background; the landing pages are rendered once at start-up and `/` is re-rendered every 45 s, so
+  no visitor waits on a cold render of the home page.
 - **Author**: fill in `OPERATOR` (`name`, `slug`, `role`, `story`, `experience`, `sameAs`, `photoUrl`)
   and the site's own articles get a byline linking to `/author/<slug>`, a `Person` author node with
   `url` and `sameAs`, and an author page listing their pieces. HeyCatch articles keep their own byline.

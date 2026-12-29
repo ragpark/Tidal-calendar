@@ -29,8 +29,9 @@ export const PRODUCT_SHOT = {
 // The name, photo, bio and profile links render the "Who runs this" block, the /author/<slug> page,
 // the byline under each article and the Person node in the article JSON-LD. Nothing invented renders
 // while `name` is empty: the byline falls back to the organisation and /author/* answers 404.
-// TODO(owner): add your name, a photo URL, one paragraph on why you built this for your own boat,
-// a line or two of experience, and the profiles you actually run (LinkedIn, GitHub, X).
+// TODO(owner): add your first name and role, a photo URL, one line on your own boat (the audit's
+// example: "built and run by [name], who keeps a bilge-keel boat on a drying mooring"), a line or two
+// of experience, and the profiles you actually run (LinkedIn or X). Only claim what is true.
 export const OPERATOR = {
   name: '',
   slug: 'editor', // becomes /author/editor; change to your name, e.g. 'jane-smith'
@@ -65,10 +66,14 @@ export const ORGANIZATION = {
 // last changed. The sitemap reports it as <lastmod> for those pages instead of the current date, so a
 // deploy that touches no copy does not look like hundreds of fresh pages in one week. Bump it when you
 // change copy in this file or in src/seo/render.js.
-export const CONTENT_LAST_UPDATED = '2026-12-06';
+export const CONTENT_LAST_UPDATED = '2026-12-29';
 
-// Named user testimonials. Leave empty until real quotes are collected; nothing renders while empty.
-// Shape: { quote: 'picked two grid mornings at X in March, both dry-outs worked', name: 'First name', boatOrClub: 'Boat or club', photoUrl: '' }
+// Named user testimonials (website audit D3.2). Leave empty until real quotes are collected; nothing
+// renders while empty. Ask early subscribers and one pilot club for a one-line quote with first name,
+// club or boat type and a specific outcome, e.g.
+//   { quote: 'Found four scrub mornings at Southampton in March, booked the grid same day', name: 'Jane', boatOrClub: 'Bilge-keeler, Hamble', photoUrl: '' }
+// Three real quotes render as "What owners say" between pricing and the club pitch on the home page
+// and under the Subscribers tier on /about.
 export const TESTIMONIALS = [];
 
 // Club proof. Set `count` and/or list `clubs` once real clubs publish scrub windows here.
@@ -140,7 +145,22 @@ export const POSITIONING = {
     'Clubs publish their scrub windows against the real tide and members book them.',
   ],
   differentiator: 'Neaps and EasyTide show the tides. Neither flags a scrubbing morning. BoatScrubCalendar does, for every UK station.',
+  // Who this is not for (website audit D2.B, brief fit): one line under the lede on the home page.
+  notFor: 'If you pay a yard to lift out, or your boat is not on a UK station, a tide table will do - this calendar is for owners who dry out and scrub their own hull.',
+  // The answer to "will this still be here next season?" (website audit D1.4): the data outlives the site.
+  openData: { text: 'Your scrub-window data stays open', linkText: 'see the datasets', href: '/datasets/' },
 };
+
+// Home page FAQ (also emitted as FAQPage JSON-LD). The last question answers the abandonment worry the
+// audience raises about tools that died: the data is open and the station API is public.
+export const HOME_FAQ = [
+  ['What is the best tide for scrubbing a boat?', 'Most owners want a high water around 06:30 to 09:00. The boat goes on the grid or posts at the top of the tide and dries out through the morning ebb. It is scrubbed and antifouled before the flood returns in the afternoon. Spring tides give more time and a bigger drop.'],
+  ['Is the tide data official?', 'The first 7 days come directly from the UK Hydrographic Office Admiralty Tidal API. Beyond that the calendar shows harmonic estimates, clearly marked as approximate. Subscribers get official Admiralty predictions for the whole year.'],
+  ['Will this still be here next season?', 'The scrub-window data is published as open JSON and CSV datasets under /datasets/, and the station API is public, so the calendar outlives the website. If the site ever closed, the datasets and the station list would still be there to download, and a year’s subscription is £5, so there is no large prepayment at risk.'],
+  ['Which ports are covered?', 'Every standard and secondary port in the Admiralty UK station list, from Aberdeen to Plymouth. See the full station index at /tides.'],
+  ['What does it cost?', 'The 7-day official tide view, the monthly harmonic calendar and the scrubbing day finder are free, with no card and no sign-in. A subscription is £5 a year, billed once. It buys official Admiralty predictions across the whole year and a PDF tide booklet. Cancel any time.'],
+  ['How is this different from EasyTide or Neaps?', 'EasyTide is a 7-day tide lookup. Neaps is a per-port day planner billed monthly. BoatScrubCalendar is a scrubbing planner with a monthly calendar, flagged scrubbing mornings and club booking, on one yearly subscription.'],
+];
 
 // Price strip shown on the home page: the category convention is a visible price and a checkout path.
 export const PLANS = [
@@ -162,6 +182,7 @@ export const PLANS = [
     ctaLabel: `Subscribe - ${PRICING.priceLabel}`,
     ctaHref: '/account#subscribe',
     featured: true,
+    badge: 'Recommended - most owners start here',
   },
   {
     id: 'club',
@@ -173,6 +194,54 @@ export const PLANS = [
     ctaHref: '/clubs',
   },
 ];
+
+// Feature comparison under the plans (website audit D4.B): the three personal tiers side by side.
+// Values are plain words or ticks; the club tier is set up by email and is described on /clubs.
+export const PLAN_COMPARISON = {
+  columns: ['Guest', 'Signed-in (free)', `Subscriber (${PRICING.priceLabel})`],
+  rows: [
+    ['Official Admiralty tides', 'Next 7 days', 'Next 7 days', 'Whole year'],
+    ['Monthly calendar with scrubbing mornings flagged', 'Yes', 'Yes', 'Yes, all 365 days'],
+    ['Every UK tide station', 'Yes', 'Yes', 'Yes'],
+    ['Home port saved across devices', 'This browser only', 'Yes', 'Yes'],
+    ['Maintenance log and email reminders', 'No', 'Yes', 'Yes'],
+    ['Book club scrub windows', 'No', 'Yes', 'Yes'],
+    ['PDF tide booklet for your port', 'No', 'No', 'Yes'],
+    ['Card needed', 'No', 'No', 'Once a year, by Stripe'],
+  ],
+};
+
+// User proof (website audit D3.1): a subscriber or owner count once there is one worth stating.
+// Nothing renders while `count` is 0. Shape: { count: 120, noun: 'owners' } renders "120 owners use it".
+// TODO(owner): set the real count from the admin dashboard once it is worth printing.
+export const USER_PROOF = { count: 0, noun: 'owners' };
+
+// Category landing page /scrubbing-grids-uk (website audit D5.3): scrubbing grids and drying out in the
+// UK, which mornings work, linking the top Solent and East Coast stations and the club tier.
+// Stations are matched by name against the live Admiralty list at render time, so nothing links to a
+// station that does not exist.
+export const SCRUBBING_GRIDS_PAGE = {
+  path: '/scrubbing-grids-uk',
+  title: 'Scrubbing grids and drying out in the UK: which mornings work',
+  headline: 'Scrubbing grids and drying out in the UK: which mornings work',
+  lead: 'A scrubbing grid, a pair of posts or a firm drying berth lets you clean and antifoul the hull between two tides without paying a yard to lift out. The whole job turns on one thing: a high water between about 06:30 and 09:00, so you float on at the top of the tide, dry out through the morning ebb, and float off on the afternoon flood. This page explains how to find those mornings at any UK station.',
+  sections: [
+    ['What a scrubbing grid is', 'A grid is a flat, level platform of baulks or concrete beside a wall or piles, on which a keelboat can take the ground upright. Posts are a pair of vertical piles the boat lies against while her keel sits on the hard. Many sailing clubs own one or the other and ration the good mornings among members. A drying berth or firm beach does the same job for a bilge-keeler or a boat with legs.'],
+    ['Why the morning high water matters', 'The boat goes on at the top of the tide and the ebb leaves her high and dry for two to three hours either side of low water. With a high water at 07:30, low water falls around 13:45 and you are back afloat by late afternoon in daylight. A midday high water puts you on the ground as the light goes. A 05:00 high water means scrubbing by torchlight. The 06:30 to 09:00 window is the one that fits a working day.'],
+    ['Springs or neaps', 'Spring tides give a bigger range: more time dried out and a firmer, drier grid. Neaps may not leave the grid dry at all. Look for a spring sequence with a morning high water and take the middle day of it. The calendar marks the spring and neap days next to each date so you can see which green mornings sit on springs.'],
+    ['How to find the mornings at your port', 'Open your home port in the calendar. Every morning with a high water between 06:30 and 09:00 carries a green marker. The next 7 days use official UK Hydrographic Office Admiralty predictions and are free; later dates use harmonic estimates marked as approximate, or the official year for subscribers. Book the grid for a green morning on springs, and check the forecast the week before.'],
+    ['Booking a club grid', 'Most clubs still ration their posts by email and the clubhouse diary. A club on BoatScrubCalendar publishes its scrub windows against the real tide, members see which green mornings are free and book them online, and the admin approves. If your club is not on it yet, the club tier is set up by one exchange of emails.'],
+  ],
+  // Station names matched (case-insensitive prefix) against the live list; whichever exist are linked.
+  solent: ['Southampton', 'Calshot Castle', 'Portsmouth', 'Cowes', 'Lymington', 'Bembridge', 'Chichester Harbour', 'Hamble', 'Bursledon'],
+  eastCoast: ['Harwich', 'Burnham-on-Crouch', 'Brightlingsea', 'Maldon', 'Woodbridge', 'Pin Mill', 'Walton-on-the-Naze', 'Bradwell', 'West Mersea', 'Leigh-on-Sea'],
+  faqs: [
+    ['How long do I get on the grid?', 'Roughly two to three hours either side of low water on a spring tide, less on neaps. Go on at high water, start scrubbing as soon as the hull is clear, and be finished before the flood reaches the keel.'],
+    ['Can I scrub on a beach instead of a grid?', 'Yes, if the beach is firm, flat and the boat can take the ground safely: bilge-keelers, boats with legs and lifting keels do it regularly. The tide rule is the same: a morning high water on springs.'],
+    ['Is a scrub between tides as good as a yard lift-out?', 'For a pressure wash and a coat of antifoul, yes. A lift-out is the right choice for work that needs the boat ashore for days, such as osmosis treatment or a new cutless bearing.'],
+    ['Which UK ports have scrubbing grids?', 'Most sailing clubs on drying harbours have a grid or posts, from the Solent and Chichester Harbour round to the Essex and Suffolk rivers, the Bristol Channel, the Mersey and the Forth. Ask your club, then find the mornings for the nearest tide station in the calendar.'],
+  ],
+};
 
 // The /clubs page: tide-aligned scrub-window booking for sailing clubs.
 export const CLUBS_PAGE = {
