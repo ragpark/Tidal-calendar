@@ -249,6 +249,13 @@ Articles are written by HeyCatch and read live from its API, following
   (the stored article is untouched). A rule is `[find, replace]`, or `{ when, replaceWith }` to
   re-issue a whole article from `src/blog/articles/` while the stored body still contains the `when`
   marker. Remove a slug's rules once the article is corrected at source.
+- Every article opens with a direct answer of 40-60 words (SEO audit finding `g_answer_first`),
+  kept in `src/blog/answers.js` keyed by slug and added at read time as the first paragraph
+  (`<p class="standfirst">`) ahead of HeyCatch's "Key takeaways" and any introduction. The
+  standfirst is only added while the stored body does not already contain it, so an article later
+  edited at source to open with the same text needs no change here. Add an entry for each new
+  article; a slug without one renders as stored and logs a warning once. Article pages omit the
+  header kicker and tagline so the title and the answer are the first text on the page.
 - The sitemap lists every article with `<lastmod>` from `updated`. The Blog nav link hides while the
   list is empty (`/api/blog-posts/status`), though `/blog` stays reachable.
 

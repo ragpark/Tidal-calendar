@@ -189,3 +189,19 @@ test('the autumn lay-up article is re-issued while the stored body still carries
   const edited = '<p>Rewritten by the owner.</p>';
   assert.equal(applyArticleOverrides(slug, edited), edited);
 });
+
+test('a HeyCatch article opens with its answer-first standfirst, class intact, ahead of Key takeaways', async () => {
+  const slug = 'tide-tables-burnham-on-sea';
+  const fetchImpl = async () => jsonResponse(200, {
+    article: article({
+      id: 'b1',
+      slug,
+      content_html: '<h2 id="key-takeaways">Key takeaways</h2><ul><li>Two high waters per tide.</li></ul><p>Burnham-on-Sea tide tables need reading differently.</p><h2 id="range">Range</h2><p>Body.</p>',
+    }),
+  });
+  const blog = createHeyCatchBlog({ apiKey: 'hck_lv_test', fetch: fetchImpl, logger: quiet });
+  const got = await blog.getArticle(slug);
+  assert.match(got.contentHtml, /^<p class="standfirst">Burnham-on-Sea tide tables often show two high waters per tide/);
+  assert.ok(got.contentHtml.indexOf('class="standfirst"') < got.contentHtml.indexOf('Key takeaways'));
+  assert.equal((got.contentHtml.match(/standfirst/g) || []).length, 1);
+});

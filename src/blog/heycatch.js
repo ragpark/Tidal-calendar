@@ -6,6 +6,7 @@
 
 import sanitizeHtml from 'sanitize-html';
 import { applyArticleOverrides } from './overrides.js';
+import { answerFirst } from './answers.js';
 
 export const HEYCATCH_API_BASE = 'https://api.heycatch.ai/v1';
 const PAGE_SIZE = 50;
@@ -17,6 +18,7 @@ const SANITIZE_OPTIONS = {
     'blockquote', 'a', 'strong', 'b', 'em', 'i', 'code', 'pre', 'br', 'hr', 'sup', 'sub', 'span', 'img', 'figure', 'figcaption', 'caption',
   ],
   allowedAttributes: {
+    p: ['class'],
     h2: ['id'],
     h3: ['id'],
     h4: ['id'],
@@ -219,7 +221,7 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
         throw new Error(`article status ${status}`);
       }
       const a = body.article;
-      const sanitised = sanitizeArticleHtml(applyArticleOverrides(a.slug || slug, a.content_html || ''));
+      const sanitised = sanitizeArticleHtml(answerFirst(a.slug || slug, applyArticleOverrides(a.slug || slug, a.content_html || ''), { logger }));
       const article = {
         ...normaliseSummary(a),
         contentHtml: insertTableOfContents(sanitised),

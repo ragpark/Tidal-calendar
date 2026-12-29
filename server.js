@@ -18,6 +18,7 @@ import { analytics } from '@heycatch/sdk';
 import { HEYCATCH_PROJECT_KEY } from './src/analytics/config.js';
 import { createHeyCatchBlog } from './src/blog/heycatch.js';
 import { applyArticleOverrides } from './src/blog/overrides.js';
+import { answerFirst } from './src/blog/answers.js';
 import { normalizePathname, parseRoute } from './src/seo/routes.js';
 import {
   InMemoryPasswordResetStore,
@@ -51,8 +52,9 @@ const mapLocalBlogRow = (row) => ({
   excerpt: row.excerpt || stripHtml(row.content_html).slice(0, 220),
   coverImageUrl: row.cover_image_url || '',
   coverImageAlt: row.cover_image_alt || '',
-  // Editorial fixes keyed by slug (src/blog/overrides.js) apply at read time; the stored article is untouched.
-  contentHtml: applyArticleOverrides(row.slug, row.content_html),
+  // Editorial fixes keyed by slug (src/blog/overrides.js) and the answer-first standfirst (src/blog/answers.js)
+  // apply at read time; the stored article is untouched.
+  contentHtml: answerFirst(row.slug, applyArticleOverrides(row.slug, row.content_html)),
   publishedAt: row.published_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,

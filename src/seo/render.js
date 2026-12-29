@@ -199,12 +199,12 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     ['/account', 'Account'],
   ];
 
-  const chrome = (inner, { active = '/', brandAsHeading = true, showBlogLink = true } = {}) => `
+  const chrome = (inner, { active = '/', brandAsHeading = true, showBlogLink = true, positioning = true } = {}) => `
 <div class="prerender">
   <header class="pr-header">
-    <p class="pr-kicker">${escapeHtml(POSITIONING.kicker)}</p>
+    ${positioning ? `<p class="pr-kicker">${escapeHtml(POSITIONING.kicker)}</p>` : ''}
     ${brandAsHeading ? '<h1 class="pr-brand"><a href="/">Scrubbing off Calendar</a></h1>' : '<p class="pr-brand"><a href="/">Scrubbing off Calendar</a></p>'}
-    <p class="pr-tagline">${escapeHtml(POSITIONING.tagline)}</p>
+    ${positioning ? `<p class="pr-tagline">${escapeHtml(POSITIONING.tagline)}</p>` : ''}
     <nav class="pr-nav" aria-label="Primary">
       ${NAV_LINKS.filter(([href]) => showBlogLink || href !== '/blog').map(([href, label]) => `<a href="${href}"${href === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
     </nav>
@@ -606,7 +606,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
           <p class="pr-post-meta">${postMeta(post, { byline: true })}</p>
         </header>
         ${media}
-      </article>`, { active: '/blog', brandAsHeading: false });
+      </article>`, { active: '/blog', brandAsHeading: false, positioning: false }); // the answer, not the pitch, leads an article page
 
     // JSON-LD: HeyCatch supplies its own object; make sure it names the canonical URL.
     let articleLd;
@@ -810,7 +810,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         </section>
         ${OPERATOR.sameAs.length ? `<section><h2>Elsewhere</h2><ul>${OPERATOR.sameAs.map((url) => `<li><a href="${escapeHtml(url)}" rel="me noopener">${escapeHtml(url.replace(/^https?:\/\//, ''))}</a></li>`).join('')}</ul></section>` : ''}
         <p>Questions and corrections: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
-      </article>`, { active: '/blog', brandAsHeading: false });
+      </article>`, { active: '/blog', brandAsHeading: false, positioning: false }); // the answer, not the pitch, leads an article page
     return {
       title: pageTitle([`${person.name}, author at ${SITE_NAME}`, `About ${person.name}`, person.name], { source: authorPath }),
       description: truncate(OPERATOR.story || `${person.name}: ${OPERATOR.role || `writes the ${SITE_NAME} articles`}. Articles on boat scrubbing, tides and seasonal maintenance for UK boat owners.`),
@@ -912,6 +912,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
 .pr-article h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;margin:28px 0 10px;scroll-margin-top:16px}
 .pr-article h3{font-size:18px;margin:20px 0 6px;color:#0f172a}
 .pr-article p,.pr-article li{font-size:16px;line-height:1.7;color:#1e293b}
+.pr-article .standfirst{font-size:18px;line-height:1.6;color:#0f172a;margin:0 0 20px}
 .pr-article ul,.pr-article ol{padding-left:22px}
 .pr-article blockquote{border-left:4px solid #0ea5e9;margin:16px 0;padding:6px 0 6px 16px;color:#334155;font-style:italic}
 .pr-article table{width:100%;border-collapse:collapse;margin:16px 0;font-size:15px;background:#fff}
