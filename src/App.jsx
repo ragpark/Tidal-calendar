@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ScrubAdvisorChatbot from './chatbot/ScrubAdvisorChatbot';
 import { parseRoute, pathForPage, stationPath, SITE_NAME } from './seo/routes';
 import { SEED_STATIONS, normalizeStationList } from './seo/stations';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './seo/content';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, siteAuthor } from './seo/content';
 import { analytics } from '@heycatch/sdk';
 
 const planForAccount = (account) => {
@@ -2682,9 +2682,9 @@ export default function TidalCalendarApp() {
                     <header style={{ display: 'grid', gap: '6px' }}>
                       <h1 className="blog-title" style={{ margin: 0, fontSize: '32px', color: '#0f172a', lineHeight: 1.2, fontWeight: 600 }}>{selectedBlogPost.title}</h1>
                       <div style={{ color: '#64748b', fontSize: '13px' }}>
-                        {selectedBlogPost.publishedAt ? new Date(selectedBlogPost.publishedAt).toLocaleDateString('en-GB') : ''}
+                        <span className="byline">By <a href={siteAuthor().path} rel="author" style={{ color: '#0284c7' }}>{siteAuthor().name}</a></span>
+                        {selectedBlogPost.publishedAt ? ` · ${new Date(selectedBlogPost.publishedAt).toLocaleDateString('en-GB')}` : ''}
                         {selectedBlogPost.readTime ? ` · ${selectedBlogPost.readTime} min read` : ''}
-                        {selectedBlogPost.source !== 'heycatch' && selectedBlogPost.authorEmail ? ` · ${selectedBlogPost.authorEmail}` : ''}
                       </div>
                       <div>
                         <a

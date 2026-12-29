@@ -256,6 +256,12 @@ Articles are written by HeyCatch and read live from its API, following
   edited at source to open with the same text needs no change here. Add an entry for each new
   article; a slug without one renders as stored and logs a warning once. Article pages omit the
   header kicker and tagline so the title and the answer are the first text on the page.
+- Every article carries a byline (`By <a rel="author">…</a>`) and an `author` node inside its
+  Article JSON-LD (SEO audit finding `a_byline`). The author is the named operator once
+  `OPERATOR.name` is set in `src/seo/content.js` (byline links to `/author/<slug>`); until then it
+  is the organisation itself, with its own author page at `/author/boatscrubcalendar`, which
+  redirects to the person's page once one is named. `siteAuthor()` in `content.js` is the single
+  source for both the server-rendered pages and the app.
 - The sitemap lists every article with `<lastmod>` from `updated`. The Blog nav link hides while the
   list is empty (`/api/blog-posts/status`), though `/blog` stays reachable.
 

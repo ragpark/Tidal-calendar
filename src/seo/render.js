@@ -9,7 +9,7 @@
 
 import { SEED_STATIONS, normalizeStationList } from './stations.js';
 import { SITE_NAME, SITE_ORIGIN, normalizePathname, parseRoute, pathForPage, slugify, stationPath } from './routes.js';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, OPERATOR, ORGANIZATION, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, OPERATOR, ORG_AUTHOR_SLUG, siteAuthor, ORGANIZATION, PLANS, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS } from './content.js';
 import { createImageProbe, decorateArticleImages } from './imageMeta.js';
 
 const DEFAULT_DESCRIPTION = 'Find the best tide windows to scrub your boat. UK tide times for every Admiralty station, a monthly tide calendar and a boat scrubbing day planner built for UK boat owners.';
@@ -240,9 +240,12 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
 
   // The author of the site's own articles: a Person with a page on this site and profile links, so a
   // byline attaches to someone a machine can look up. Nothing renders until OPERATOR.name is set.
-  const authorSlug = OPERATOR.name ? slugify(OPERATOR.slug || OPERATOR.name) : null;
-  const authorPath = authorSlug ? `/author/${authorSlug}` : null;
-  const person = authorPath ? {
+  // Every article carries a byline and an author node (a_byline). The named operator when set,
+  // otherwise the organisation itself under /author/boatscrubcalendar.
+  const siteAuthorId = siteAuthor();
+  const authorSlug = siteAuthorId.slug;
+  const authorPath = siteAuthorId.path;
+  const person = OPERATOR.name ? {
     '@type': 'Person',
     '@id': `${SITE_ORIGIN}${authorPath}#person`,
     name: OPERATOR.name,
@@ -254,6 +257,8 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     worksFor: { '@id': ORG_ID },
     ...(OPERATOR.sameAs.length ? { sameAs: OPERATOR.sameAs } : {}),
   } : null;
+  const author = person || { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME, url: `${SITE_ORIGIN}${authorPath}` };
+  const bylineHtml = () => `<span class="byline">By <a href="${authorPath}" rel="author">${escapeHtml(author.name)}</a></span>`;
 
   // -------------------------------------------------------------------------
   // Shared content blocks
@@ -541,11 +546,9 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
     return `${londonDate.format(d)} ${d.getFullYear()}`;
   };
 
-  const isOwnArticle = (p) => p.source !== 'heycatch';
-
   const postMeta = (p, { byline = false } = {}) => {
     const parts = [];
-    if (byline && person && isOwnArticle(p)) parts.push(`<span>By <a href="${authorPath}" rel="author">${escapeHtml(person.name)}</a></span>`);
+    if (byline) parts.push(bylineHtml());
     if (p.publishedAt) parts.push(`<time datetime="${escapeHtml(new Date(p.publishedAt).toISOString())}">${escapeHtml(formatPostDate(p.publishedAt))}</time>`);
     if (p.readTime) parts.push(`<span>${p.readTime} min read</span>`);
     return parts.join(' · ');
@@ -616,6 +619,8 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         articleLd.url = canonical;
         articleLd.mainEntityOfPage = canonical;
       }
+      if (!articleLd.author) articleLd.author = author;
+      articleLd.publisher = { '@id': ORG_ID };
     } else {
       articleLd = {
         '@context': 'https://schema.org',
@@ -628,7 +633,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
         image: post.coverImageUrl || SOCIAL_IMAGE,
         datePublished: published ? published.toISOString() : undefined,
         dateModified: modified ? modified.toISOString() : undefined,
-        author: person || { '@id': ORG_ID },
+        author,
         publisher: { '@id': ORG_ID },
       };
     }
@@ -789,9 +794,51 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   };
 
   // Author page: who stands behind the site's own articles, what they do, and what else they wrote.
+  const orgAuthorPage = async () => {
+    const posts = await getBlogPosts();
+    const body = chrome(`
+      <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/blog">Blog</a> › <span>${SITE_NAME}</span></nav>
+      <article class="pr-author">
+        <header>
+          <h1 class="pr-article-title">${SITE_NAME}</h1>
+          <p class="pr-post-meta">Author of the ${SITE_NAME} articles</p>
+        </header>
+        <p>${SITE_NAME} is the tide calendar for UK boat owners who scrub off between tides. The articles are written and edited by the people who build and run the site. They cover scrubbing, antifouling, spring and neap tides and seasonal maintenance, using UKHO Admiralty tidal data.</p>
+        <p>Read <a href="/about">who runs the site and how it is funded</a>.</p>
+        <section>
+          <h2>Articles by ${SITE_NAME}</h2>
+          ${posts.length
+            ? `<ul class="pr-posts">${posts.map((p) => `<li><article><h3><a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h3><p class="pr-post-meta">${postMeta(p)}</p></article></li>`).join('')}</ul>`
+            : '<p>No articles yet.</p>'}
+        </section>
+        <p>Questions and corrections: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+      </article>`, { active: '/blog', brandAsHeading: false, positioning: false });
+    return {
+      title: pageTitle([`${SITE_NAME}, author of the site's articles`, `Articles by ${SITE_NAME}`], { source: authorPath }),
+      description: `${SITE_NAME} writes and edits the site's articles on boat scrubbing, tides and seasonal maintenance for UK boat owners.`,
+      canonicalPath: authorPath,
+      ogType: 'profile',
+      static: true,
+      image: SOCIAL_IMAGE,
+      body,
+      jsonLd: [
+        breadcrumbs([['Home', '/'], ['Blog', '/blog'], [SITE_NAME, authorPath]]),
+        jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'ProfilePage',
+          url: `${SITE_ORIGIN}${authorPath}`,
+          mainEntity: { '@id': ORG_ID },
+        }),
+      ],
+    };
+  };
+
   const authorPage = async (slug) => {
-    if (!person || slug !== authorSlug) return notFoundPage(`/author/${slug}`);
-    const posts = (await getBlogPosts()).filter(isOwnArticle);
+    // The organisation's author URL keeps working once a person is named: it moves to their page.
+    if (person && slug === ORG_AUTHOR_SLUG) return { ...(await orgAuthorPage()), redirectTo: authorPath };
+    if (slug !== authorSlug) return notFoundPage(`/author/${slug}`);
+    if (!person) return orgAuthorPage();
+    const posts = await getBlogPosts();
     const body = chrome(`
       <nav class="pr-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/blog">Blog</a> › <span>${escapeHtml(person.name)}</span></nav>
       <article class="pr-author">
@@ -1057,7 +1104,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       url('/blog', { lastmod: dateOf(posts[0]?.updatedAt || posts[0]?.publishedAt) || CONTENT_LAST_UPDATED, changefreq: 'weekly', priority: '0.8' }),
       url('/about', { changefreq: 'monthly', priority: '0.6' }),
       url('/clubs', { changefreq: 'monthly', priority: '0.7' }),
-      ...(authorPath ? [url(authorPath, { changefreq: 'monthly', priority: '0.5' })] : []),
+      url(authorPath, { changefreq: 'monthly', priority: '0.5' }),
       ...Object.values(COMPARISONS).map((cmp) => url(`/vs/${cmp.slug}`, { changefreq: 'monthly', priority: '0.6' })),
       url('/datasets/', { changefreq: 'monthly', priority: '0.6' }),
       url('/datasets/boat-scrub-windows-v1/', { changefreq: 'monthly', priority: '0.6' }),
@@ -1086,7 +1133,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       `- Subscription: ${PRICING.priceLabel}, billed once. Year-long Admiralty data and a PDF tide booklet. Cancel any time.`,
       `- Payments by ${PRICING.paymentProcessor}.`,
       `- Operator contact: ${CONTACT_EMAIL}. Independent UK site, not part of the UK Hydrographic Office.`,
-      ...(person ? [`- Author of the site's own articles: ${person.name} (${SITE_ORIGIN}${authorPath}).`] : []),
+      `- Author of the site's articles: ${author.name} (${SITE_ORIGIN}${authorPath}).`,
       '',
       '## Pages',
       `- [Home and calendar](${SITE_ORIGIN}/): interactive monthly tide calendar and scrubbing day planner`,

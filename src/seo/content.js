@@ -44,6 +44,15 @@ export const OPERATOR = {
   email: CONTACT_EMAIL,
 };
 
+// Who every article is attributed to (SEO audit finding a_byline: a named author on every piece).
+// The named operator once OPERATOR.name is set; until then the organisation itself, under its own
+// author page at /author/boatscrubcalendar, so no article is ever published by nobody.
+const slugOf = (value = '') => String(value).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-');
+export const ORG_AUTHOR_SLUG = 'boatscrubcalendar';
+export const siteAuthor = () => (OPERATOR.name
+  ? { name: OPERATOR.name, slug: slugOf(OPERATOR.slug || OPERATOR.name), path: `/author/${slugOf(OPERATOR.slug || OPERATOR.name)}`, isPerson: true }
+  : { name: 'BoatScrubCalendar', slug: ORG_AUTHOR_SLUG, path: `/author/${ORG_AUTHOR_SLUG}`, isPerson: false });
+
 // The business identity behind the site: Organization JSON-LD on every page. One spelling of the
 // name everywhere (SITE_NAME), no abbreviations or variants.
 // TODO(owner): list 3+ company profiles the business actually owns for sameAs: LinkedIn, GitHub, X,

@@ -137,7 +137,7 @@ test('sitemap lists core pages, blog posts and every station', async () => {
   // llms.txt is not a web page and has no title; it is found at its well-known path, not via the sitemap.
   assert.doesNotMatch(xml, /llms\.txt/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/clubs<\/loc>/);
-  assert.equal((xml.match(/<url>/g) || []).length, 9 + posts.length + stations.length);
+  assert.equal((xml.match(/<url>/g) || []).length, 10 + posts.length + stations.length);
   // Station pages carry no <lastmod>: it would move on every deploy and read as hundreds of new pages a week.
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/tides\/southampton-0240<\/loc><changefreq>daily<\/changefreq>/);
   assert.match(xml, /<loc>https:\/\/boatscrubcalendar\.com\/about<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><changefreq>monthly/);
@@ -285,9 +285,10 @@ test('Organization JSON-LD with a stable @id is on every page and referenced as 
   }
   const { html } = await renderer.render('/blog/spring-maintenance');
   assert.match(html, /"publisher":\{"@id":"https:\/\/boatscrubcalendar\.com\/#organization"\}/);
-  // Until the operator fills in their name, the article author is the organisation and /author/* is a 404.
-  assert.match(html, /"author":\{"@id":"https:\/\/boatscrubcalendar\.com\/#organization"\}/);
+  // Until the operator fills in their name, the named author is the organisation itself, with its own author page.
+  assert.match(html, /"author":\{"@type":"Organization","@id":"https:\/\/boatscrubcalendar\.com\/#organization","name":"BoatScrubCalendar","url":"https:\/\/boatscrubcalendar\.com\/author\/boatscrubcalendar"\}/);
   assert.equal((await renderer.render('/author/editor')).status, 404);
+  assert.equal((await renderer.render('/author/boatscrubcalendar')).status, 200);
 });
 
 test('article images carry width, height, lazy loading and a WebP source where the CDN offers one', async () => {
@@ -343,4 +344,23 @@ test('clubs page is static, indexable, sells tide-aligned booking and carries Se
   assert.equal(parseRoute('/for-clubs').page, 'clubs');
   assert.equal(parseRoute('/clubs/').page, 'clubs', 'trailing slash is canonicalised by the server middleware');
   assert.equal((await renderer.render('/for-clubs')).redirectTo, '/clubs', 'aliases redirect to the one indexable URL');
+});
+
+test('every article page shows a named author linked to an author page, mirrored in the Article JSON-LD', async () => {
+  const renderer = makeRenderer({
+    fetchBlogPosts: async () => [heycatchArticle, ...posts],
+    fetchBlogPost: async (slug) => (slug === 'grid-mornings' ? heycatchArticle : posts.find((p) => p.slug === slug) || null),
+  });
+  for (const path of ['/blog/spring-maintenance', '/blog/grid-mornings']) {
+    const { html } = await renderer.render(path);
+    assert.match(html, /<span class="byline">By <a href="\/author\/boatscrubcalendar" rel="author">BoatScrubCalendar<\/a><\/span>/, path);
+    assert.doesNotMatch(html, /By (the team|Admin)/i, path);
+    // The site's own posts carry BlogPosting; HeyCatch supplies Article. Both name the author inside it.
+    assert.match(html, /"@type":"(BlogPosting|Article)"[^]*"author":\{"@type":"Organization","@id":"https:\/\/boatscrubcalendar\.com\/#organization","name":"BoatScrubCalendar"/, path);
+  }
+  const { html } = await renderer.render('/author/boatscrubcalendar');
+  assert.match(html, /<h1 class="pr-article-title">BoatScrubCalendar<\/h1>/);
+  assert.match(html, /Articles by BoatScrubCalendar/);
+  assert.match(html, /"@type":"ProfilePage"/);
+  assert.match(await renderer.sitemap(), /<loc>https:\/\/boatscrubcalendar\.com\/author\/boatscrubcalendar<\/loc>/);
 });
