@@ -20,19 +20,19 @@ export const countWords = (text = '') => (String(text).match(WORD_RE) || []).len
 export const ARTICLE_ANSWERS = {
   // HeyCatch articles
   'shoreham-by-sea-tide-times':
-    'The best Shoreham-by-Sea scrubbing window is a spring tide with a morning high water between 06:30 and 09:00. You dry out through the morning ebb, get several hours on the grid or posts either side of low water, and refloat on the afternoon flood. Use the Shoreham station, not Brighton or Littlehampton times.',
+    'The best Shoreham-by-Sea scrubbing window is a spring tide whose high water falls between half past six and nine in the morning. You dry out through the morning ebb, get several hours on the grid or posts either side of low water, and refloat on the afternoon flood. Use the Shoreham station, not Brighton or Littlehampton times.',
   'how-many-neap-tides-in-a-month':
     'Most months have two neap tides, each falling about a week after a spring tide, near the moon\'s first and last quarter. Each neap period lasts three to five days, so you get two neap windows a month. A month can appear to hold three neaps when a calendar boundary splits one neap period in two.',
   'chart-datum-to-ordnance-datum':
     'To convert a tide height from chart datum to Ordnance Datum, subtract your port\'s published offset; to convert back, add it. Chart datum is set per station close to the lowest astronomical tide, while Ordnance Datum (Newlyn) is one fixed national mean sea level, so the offset differs from port to port.',
   'tide-times-calendar-scrubbing-window':
-    'A tide times calendar lists each day\'s high and low water times with heights above chart datum. For a scrubbing window, look for a spring tide with a morning high water between 06:30 and 09:00: the boat dries through the ebb and refloats on the afternoon flood. High water slips about 50 minutes later each day.',
+    'A tide times calendar lists each day\'s high and low waters, with their times and heights above chart datum. For a scrubbing window, look for a spring tide that tops out between 06:30 and 09:00: the boat dries through the ebb and refloats on the afternoon flood. High water slips about 50 minutes later each day.',
   'how-to-dry-out-boat-uk-scrubbing-between-tides':
-    'To dry out a boat safely between tides you need a hull that can take the ground, such as a bilge, twin or lifting keel, firm sand or shingle beneath it, and a spring tide with a morning high water between 06:30 and 09:00. That gives roughly two to three hours of exposed hull before the flood returns.',
+    'To dry out a boat safely between tides you need a hull that can take the ground, such as a bilge, twin or lifting keel, firm sand or shingle beneath it, and a spring tide peaking between 6.30am and 9am. That gives roughly two to three hours of exposed hull before the flood returns.',
   'how-much-to-antifoul-a-boat':
     'Antifouling a typical UK yacht yourself costs a few hundred pounds in paint and consumables, around £150 to £210 for a 30 to 35 foot hull. A professional job on the same boat typically costs £1,200 to £2,500. Drying out on a club grid instead of a yard lift-out removes the haul-out and launch fees entirely.',
   'greenock-tide-calendar':
-    'A Greenock tide calendar gives daily high and low water times and heights above chart datum. For a scrub on the Clyde, pick a spring tide with a morning high water between 06:30 and 09:00: the biggest range gives the longest drying window on the grid. On neaps a bilge keeler may barely take the ground.',
+    'A Greenock tide calendar gives the daily times of high and low water and their heights above chart datum. For a scrub on the Clyde, pick a spring tide that peaks after 06:30 and before 09:00: the biggest range gives the longest drying window on the grid. On neaps a bilge keeler may barely take the ground.',
   'how-accurate-are-tide-predictions':
     'At UK standard ports, tide predictions are usually within 10 to 15 minutes on time and 10 to 20 centimetres on height in normal weather. Secondary ports carry wider errors of roughly 15 to 30 minutes and 20 to 30 centimetres. Weather is the bigger risk: air pressure shifts the water level by about one centimetre per millibar.',
   'tidal-harbour-scrubbing-plan':
@@ -42,11 +42,11 @@ export const ARTICLE_ANSWERS = {
   'apogean-spring-tides-scrubbing-schedule':
     'An apogean spring tide happens when the moon is at apogee, its farthest point from Earth, at new or full moon. The range is smaller than a perigean spring, so low water is higher and the hull is exposed for less time. Bilge keelers on firm grids can usually still scrub; marginal berths should wait for the next big spring.',
   'poole-harbour-tidal-flow-chart':
-    'A Poole Harbour tidal flow chart shows where the water moves and how fast at each hour of the tide; a tide table gives only times and heights. Cross the entrance bar around the long slack of Poole\'s double high water, never against the stronger ebb, and scrub on a spring morning high water between 06:30 and 09:00.',
+    'A Poole Harbour tidal flow chart shows where the water moves and how fast at each hour of the tide; a tide table gives only times and heights. Cross the entrance bar around the long slack of Poole\'s double high water, never against the stronger ebb, and scrub when a spring high water arrives in the 06:30–09:00 slot.',
   'plymouth-tide-tables-scrubbing-drying-out-windows':
-    'Plymouth tide tables give heights above chart datum, so -0.3 m means the water has dropped below datum on a big spring. Plan scrubs on springs, when the range exceeds 6 m, with a morning high water between 06:30 and 09:00. That window lasts two or three consecutive days near each spring, then closes for a fortnight.',
+    'Plymouth tide tables give heights above chart datum, so -0.3 m means the water has dropped below datum on a big spring. Plan scrubs on springs, when the range exceeds 6 m, with high water between 0630 and 0900. That window lasts two or three consecutive days near each spring, then closes for a fortnight.',
   'tide-tables-chichester-scrub-windows':
-    'Chichester tide tables give high and low water times and heights above chart datum, and the range between them decides whether your boat dries out usefully. The classic scrub window is a spring tide with a morning high water between 06:30 and 09:00, leaving two to four hours of exposed hull. Itchenor and Chichester Marina run later than the entrance.',
+    'Chichester tide tables list when high and low water fall and how high each reaches above chart datum; the range between them decides whether your boat dries out usefully. The classic scrub window is a spring tide peaking between 06:30 and 09:00, leaving two to four hours of exposed hull. Itchenor and Chichester Marina run later than the entrance.',
   'how-often-do-you-antifoul-a-boat':
     'Most UK boats need a full antifoul every one to three years, with two to six scrubs in between to keep fouling down. Your interval depends on four things: hull material, salt or fresh water, how much you sail, and whether the paint is hard or self-eroding. Self-eroding antifoul usually needs renewing every one to two seasons.',
   'boat-maintenance-log-book-template':
@@ -58,13 +58,13 @@ export const ARTICLE_ANSWERS = {
   'clean-boat-hull-in-water':
     'You can clean a boat hull in water by hand for slime, soft weed and waterline stains, using a soft brush or non-grit pad that leaves the antifoul intact. Hard shell and failed antifoul need a drying grid or a haul-out. Most UK marinas ban in-water antifoul removal, sanding and pressure washing, so check with the harbourmaster first.',
   'tide-tables-burnham-on-sea':
-    'Burnham-on-Sea tide tables often show two high waters per tide because the Bristol Channel produces a double peak, so your afloat time is longer and the drying window later than a single-peak table suggests. Spring ranges of 12 to 14 m give the longest scrubbing windows; aim for a morning high water between 06:30 and 09:00.',
+    'Burnham-on-Sea tide tables often show two high waters per tide because the Bristol Channel produces a double peak, so your afloat time is longer and the drying window later than a single-peak table suggests. Spring ranges of 12 to 14 m give the longest scrubbing windows; aim for high water a little after dawn, from half six to nine.',
   'spring-tides-happen-when-sun-moon-earth-align':
     'Spring tides happen at new moon and full moon, every 14 to 15 days, when the sun, moon and Earth line up and their tidal pulls combine to give the biggest range of the month. The name comes from the tide springing forth, not the season. The biggest range usually arrives one or two days after the moon phase.',
   'tide-times-for-plymouth':
-    'At Plymouth, a bilge-keeler needs roughly two hours either side of low water on a spring tide to sit safely on a grid or the mud. The best scrubbing days fall two to four days after the biggest springs, when high water lands between 06:30 and 09:00. Exmouth runs about an hour later; Falmouth differs in timing and range.',
+    'At Plymouth, a bilge-keeler needs roughly two hours either side of low water on a spring tide to sit safely on a grid or the mud. The best scrubbing days fall two to four days after the biggest springs, when high water comes within three hours of 06:30. Exmouth runs about an hour later; Falmouth differs in timing and range.',
   'tide-times-hayling-scrub-launch-planning':
-    'For Hayling tide times, use the Chichester Harbour entrance station, not Portsmouth, whose predictions can be tens of minutes out. Aim for a spring tide with a morning high water between 06:30 and 09:00, which gives two to three hours dry on the grid. Chichester\'s double high water stretches that window further than the heights suggest.',
+    'For Hayling tide times, use the Chichester Harbour entrance station, not Portsmouth, whose predictions can be tens of minutes out. Aim for a spring tide with an early high water, 06:30–09:00, which gives two to three hours dry on the grid. Chichester\'s double high water stretches that window further than the heights suggest.',
 
   // The site's own articles (database)
   'spring-sail-boat-maintenance-in-the-uk':

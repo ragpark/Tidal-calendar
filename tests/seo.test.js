@@ -345,7 +345,7 @@ test('clubs page is static, indexable, sells tide-aligned booking and carries Se
   const renderer = makeRenderer();
   const { html, status } = await renderer.render('/clubs');
   assert.equal(status, 200);
-  assert.match(html, /<title>Scrub Window Booking for Sailing Clubs \| BoatScrubCalendar<\/title>/);
+  assert.match(html, /<title>Scrub Windows for Sailing Clubs \| BoatScrubCalendar<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/boatscrubcalendar\.com\/clubs" \/>/);
   assert.match(html, /scrub windows against the real tide/);
   assert.match(html, /<ol class="pr-steps">/);

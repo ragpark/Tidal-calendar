@@ -59,14 +59,26 @@ export const siteAuthor = () => (OPERATOR.name
 // TODO(owner): list 3+ company profiles the business actually owns for sameAs: LinkedIn, GitHub, X,
 // YouTube, or directories such as Crunchbase or G2. Nothing renders in sameAs while the list is empty.
 export const ORGANIZATION = {
+  // TODO(owner): three or more profiles the business runs (Facebook page, LinkedIn, X, YouTube, a
+  // directory listing). Organization.sameAs renders nothing until this has entries (a_sameas).
   sameAs: [],
 };
+
+// How the articles are made (SEO audit finding a_author_diversity: disclose the AI-assisted process
+// and name the human who reviews each piece). Rendered under every article and on the author pages.
+// TODO(owner): put your name in OPERATOR.name; until then the note names the role, not a person.
+export const EDITORIAL_PROCESS = {
+  heading: 'How this article was made',
+  text: (reviewer) =>
+    `Drafted with AI writing tools from UKHO Admiralty tide predictions and the sources linked in the text, then checked, edited and approved by ${reviewer} before publishing. Tide times quoted are worked examples: check the station page for your own date.`,
+};
+export const editorialReviewer = () => OPERATOR.name || 'the BoatScrubCalendar editor';
 
 // The date the site's own page copy (home, tide index, station template, plans, comparisons, datasets)
 // last changed. The sitemap reports it as <lastmod> for those pages instead of the current date, so a
 // deploy that touches no copy does not look like hundreds of fresh pages in one week. Bump it when you
 // change copy in this file or in src/seo/render.js.
-export const CONTENT_LAST_UPDATED = '2026-12-29';
+export const CONTENT_LAST_UPDATED = '2026-12-30';
 
 // Named user testimonials (website audit D3.2). Leave empty until real quotes are collected; nothing
 // renders while empty. Ask early subscribers and one pilot club for a one-line quote with first name,

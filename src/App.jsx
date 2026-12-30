@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ScrubAdvisorChatbot from './chatbot/ScrubAdvisorChatbot';
 import { parseRoute, pathForPage, stationPath, SITE_NAME } from './seo/routes';
 import { SEED_STATIONS, normalizeStationList } from './seo/stations';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, OPERATOR, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, USER_PROOF, siteAuthor } from './seo/content';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, EDITORIAL_PROCESS, editorialReviewer, OPERATOR, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, USER_PROOF, siteAuthor } from './seo/content';
 import { analytics } from '@heycatch/sdk';
 
 const planForAccount = (account) => {
@@ -218,7 +218,7 @@ const getInitialAppRoute = () => {
 };
 
 const PAGE_TITLES = {
-  calendar: `Boat Scrubbing Tide Calendar UK | ${SITE_NAME}`,
+  calendar: 'Find the Mornings You Can Scrub Off: UK Tide Calendar',
   blog: `Boat Maintenance & Tide Planning Blog | ${SITE_NAME}`,
   about: `Plans & Pricing | ${SITE_NAME}`,
   profile: `Account | ${SITE_NAME}`,
@@ -2517,7 +2517,7 @@ export default function TidalCalendarApp() {
           <section style={{ animation: 'fadeInUp 0.8s ease-out 0.1s both', background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.06)', borderRadius: '16px', padding: '24px', display: 'grid', gap: '20px', boxShadow: '0 10px 30px rgba(15,23,42,0.08)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '12px', letterSpacing: '2px', textTransform: 'uppercase', color: '#0ea5e9', margin: 0 }}>Subscribe</p>
-              <h2 style={{ fontSize: '22px', margin: 0, color: '#0f172a', fontWeight: 600 }}>Plans and pricing</h2>
+              <h1 style={{ fontSize: '22px', margin: 0, color: '#0f172a', fontWeight: 600 }}>Plans and pricing</h1>
               <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#334155', margin: 0 }}>
                 This Calendar keeps boaters informed with a monthly tide view, scrubbing guidance, and maintenance reminders for your chosen home port. We blend UKHO data where available with harmonic predictions so you can plan confidently—even when connectivity is limited.
               </p>
@@ -2669,7 +2669,9 @@ export default function TidalCalendarApp() {
           <section className="blog-shell" style={{ animation: 'fadeInUp 0.8s ease-out 0.1s both', background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.06)', borderRadius: '16px', padding: '24px', display: 'grid', gap: '16px', boxShadow: '0 10px 30px rgba(15,23,42,0.08)' }}>
             <header style={{ display: 'grid', gap: '6px' }}>
               <p style={{ margin: 0, fontSize: '12px', letterSpacing: '2px', textTransform: 'uppercase', color: '#0ea5e9' }}>Tidal Blog</p>
-              <h2 style={{ margin: 0, color: '#0f172a' }}>Latest marine maintenance articles</h2>
+              {selectedBlogPost
+                ? <h2 style={{ margin: 0, color: '#0f172a' }}>Boat maintenance and tide planning blog</h2>
+                : <h1 style={{ margin: 0, color: '#0f172a', fontSize: '28px' }}>Boat maintenance and tide planning blog</h1>}
             </header>
             {blogError && <div style={{ color: '#b91c1c', fontWeight: 600 }}>{blogError}</div>}
             {blogLoading && <div style={{ color: '#334155' }}>Loading blog posts…</div>}
@@ -2779,6 +2781,14 @@ export default function TidalCalendarApp() {
                         style={{ color: '#1e293b', fontSize: '15px', lineHeight: 1.7, display: 'grid', gap: '10px' }}
                         dangerouslySetInnerHTML={{ __html: selectedBlogPost.contentHtml }}
                       />
+                    )}
+                    {selectedBlogPost.contentHtml && (
+                      <section className="blog-editorial" style={{ fontSize: '13px', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '10px' }}>
+                        <h2 style={{ fontSize: '15px', margin: '0 0 4px', color: '#0f172a' }}>{EDITORIAL_PROCESS.heading}</h2>
+                        <p style={{ margin: 0 }}>
+                          {EDITORIAL_PROCESS.text(editorialReviewer())} Corrections: <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: '#0284c7' }}>{CONTACT_EMAIL}</a>.
+                        </p>
+                      </section>
                     )}
                   </article>
                 )}
@@ -3598,7 +3608,7 @@ export default function TidalCalendarApp() {
                   <div style={{ background: 'linear-gradient(135deg, #e0f2fe 0%, #f8fafc 100%)', border: '1px solid rgba(14,165,233,0.25)', borderRadius: '20px', padding: '24px 28px', marginBottom: '24px', boxShadow: '0 10px 30px rgba(15,23,42,0.06)' }}>
                     <div className="station-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                       <div>
-                        <h2 style={{ fontSize: 'clamp(24px, 5vw, 36px)', fontWeight: 500, margin: '0 0 4px', color: '#0f172a' }}>{selectedStation.name}</h2>
+                        <h1 style={{ fontSize: 'clamp(24px, 5vw, 36px)', fontWeight: 500, margin: '0 0 4px', color: '#0f172a' }}>{selectedStation.name}</h1>
                         <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '13px', color: '#475569', margin: 0 }}>{selectedStation.country}</p>
                       </div>
                       
@@ -4439,7 +4449,7 @@ export default function TidalCalendarApp() {
         {/* Empty State */}
         {currentPage === 'calendar' && !selectedStation && (
           <div style={{ textAlign: 'center', padding: '40px 24px 60px' }}>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 5vw, 40px)', fontWeight: 600, margin: '0 0 12px', color: '#0f172a' }}>{POSITIONING.headline}</h2>
+            <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 5vw, 40px)', fontWeight: 600, margin: '0 0 12px', color: '#0f172a' }}>{POSITIONING.headline}</h1>
             <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '16px', color: '#1e293b', maxWidth: '640px', margin: '0 auto 10px', lineHeight: 1.6 }}>{POSITIONING.subhead}</p>
             <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#475569', maxWidth: '640px', margin: '0 auto 16px', lineHeight: 1.6 }}>{POSITIONING.notFor}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 auto 20px', maxWidth: '560px', display: 'grid', gap: '6px', textAlign: 'left', fontFamily: "'Outfit', sans-serif", fontSize: '14px', color: '#1e293b' }}>

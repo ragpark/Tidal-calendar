@@ -236,6 +236,21 @@ HeyCatch is installed per [heycatch.ai/agents.md](https://heycatch.ai/agents.md)
   every other character to `/?utm_campaign=heycatch&utm_content=<char>`.
 - The SDK requires Node 22 (`.nvmrc`, `engines`).
 
+## Headings, titles and the editorial note
+
+Every page has exactly one `<h1>`, and it is the page's subject, not the brand: the brand in the header
+is a `<p class="pr-brand">`. Each `<title>` carries the main phrase of that h1 (SEO audit finding
+c_title_h1_match), and the React app mirrors the same h1 per view so the page reads the same before
+and after hydration. The cookie banner's heading is an `<h2>` for the same reason.
+
+Every article ends with "How this article was made" (`EDITORIAL_PROCESS` in `src/seo/content.js`): the
+AI-assisted drafting is disclosed and the reviewer named. Until `OPERATOR.name` is set it names the
+role ("the BoatScrubCalendar editor"), not a person.
+
+`varyRepeatedPhrases()` in `src/blog/overrides.js` gives each article its own wording for the handful
+of phrases the article generator repeats across the corpus (the 06:30 to 09:00 window and friends),
+chosen from the slug so a given article always reads the same way.
+
 ## Blog (HeyCatch)
 
 Articles are written by HeyCatch and read live from its API. The HeyCatch project that held the
