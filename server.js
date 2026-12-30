@@ -1095,9 +1095,16 @@ const passwordResetLimiter = createRateLimiter({
 // Health check endpoint for container monitoring.
 // Keep this endpoint independent of database availability so Railway can
 // consistently validate container liveness during deploys and restarts.
-// HeyCatch short links: single-character paths are reserved for channel attribution.
+// HeyCatch short links (https://heycatch.ai/agents.md): single-character paths are reserved for
+// channel attribution. Platform letters carry their utm_source; every other character is a plain
+// heycatch campaign link. The app has no real single-character routes, so none are excluded.
+const HEYCATCH_PLATFORM_LINKS = { x: 'x', f: 'facebook', i: 'instagram', r: 'reddit', l: 'linkedin', t: 'tiktok', y: 'youtube', h: 'threads', p: 'pinterest' };
 app.get(/^\/([a-z0-9])$/, (req, res) => {
-  res.redirect(302, `/?utm_source=heycatch&utm_campaign=${req.params[0]}`);
+  const char = req.params[0];
+  const platform = HEYCATCH_PLATFORM_LINKS[char];
+  res.redirect(302, platform
+    ? `/?utm_source=${platform}&utm_campaign=heycatch&utm_content=${char}`
+    : `/?utm_campaign=heycatch&utm_content=${char}`);
 });
 
 app.get('/health', (_req, res) => {

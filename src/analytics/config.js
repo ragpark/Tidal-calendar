@@ -1,6 +1,6 @@
 // HeyCatch analytics configuration shared by the app bundle and the static-page entry.
 // Installed per https://heycatch.ai/agents.md. The project key is publishable, so it is inlined.
-export const HEYCATCH_PROJECT_KEY = 'hck_pk_LN4a3dywhgOw9klTYq0McRJnWF_8r7Mh';
+export const HEYCATCH_PROJECT_KEY = 'hck_pk_raa15yOESiy-U8Q94dSwE3PL4jHA4X8E';
 
 export const HEYCATCH_BASE_CONFIG = {
   projectKey: HEYCATCH_PROJECT_KEY,

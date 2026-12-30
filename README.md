@@ -231,8 +231,9 @@ HeyCatch is installed per [heycatch.ai/agents.md](https://heycatch.ai/agents.md)
 - `server.js` initialises the server entry and sends the business events the backend knows about:
   `signup_completed`, `subscription_started`, `pdf_tide_booklet_purchased`, `club_scrub_window_booked`.
   The browser sets identity after sign-in and resets it on sign-out.
-- Single-character paths (`/a`–`/z`, `/0`–`/9`) 302 to `/?utm_source=heycatch&utm_campaign=<char>`
-  for HeyCatch channel links.
+- Single-character paths (`/a`–`/z`, `/0`–`/9`) are HeyCatch channel links: platform letters
+  (`f` Facebook, `x` X, `l` LinkedIn, …) 302 to `/?utm_source=<platform>&utm_campaign=heycatch&utm_content=<char>`,
+  every other character to `/?utm_campaign=heycatch&utm_content=<char>`.
 - The SDK requires Node 22 (`.nvmrc`, `engines`).
 
 ## Blog (HeyCatch)
