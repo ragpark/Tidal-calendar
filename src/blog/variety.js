@@ -23,7 +23,7 @@ const pick = (slug, key, options) => options[slugHash(`${slug}:${key}`) % option
 export const structurePlan = (slug = '') => ({
   takeaways: pick(slug, 'takeaways', ['top', 'end', 'drop']),
   faq: pick(slug, 'faq', ['end', 'mid', 'fold']),
-  headings: pick(slug, 'headings', ['questions', 'statements', 'statements']),
+  headings: pick(slug, 'heading-shape', ['questions', 'statements', 'statements']),
   toc: pick(slug, 'toc', ['list', 'inline', 'none']),
 });
 
