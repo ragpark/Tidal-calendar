@@ -354,6 +354,14 @@ test('clubs page is static, indexable, sells tide-aligned booking and carries Se
   assert.match(html, /mailto:hello@boatscrubcalendar\.com\?subject=Club%20enquiry/);
   assert.match(html, /src="\/assets\/analytics\.js"/, 'static page loads analytics, not the app bundle');
   assert.doesNotMatch(html, /src="\/assets\/bundle\.js"/);
+  // The club price is worked out in the open (D4.2): method, worked examples, terms, and a price range in the Service schema.
+  assert.match(html, /<section id="club-pricing">/);
+  assert.match(html, /From £60 a year\. The price is a sum, not a negotiation/);
+  assert.match(html, /<table class="pr-table pr-club-quotes">/);
+  assert.match(html, /<th scope="row">Typical estuary club<\/th><td>50<\/td><td>40<\/td><td>£125<\/td><td>£200<\/td><td><strong>£125<\/strong><\/td>/);
+  assert.match(html, /<td>£38 \(below the floor\)<\/td><td>£100<\/td><td><strong>£60<\/strong><\/td>/, 'the floor shows its working');
+  assert.match(html, /"minPrice":60,"maxPrice":300,"unitText":"per club per year"/);
+  assert.match(html, /"name":"What does the club cost\?"/, 'the price is in the FAQ schema too');
   assert.equal(parseRoute('/for-clubs').page, 'clubs');
   assert.equal(parseRoute('/clubs/').page, 'clubs', 'trailing slash is canonicalised by the server middleware');
   assert.equal((await renderer.render('/for-clubs')).redirectTo, '/clubs', 'aliases redirect to the one indexable URL');
@@ -404,4 +412,20 @@ test('scrubbing grids category page is indexable, links real stations by name an
   assert.equal((await renderer.render('/scrubbing-grids')).status, 200, 'short alias answers too');
   assert.match((await renderer.render('/')).html, /<a href="\/scrubbing-grids-uk">Scrubbing grids in the UK<\/a>/, 'linked from the footer');
   assert.match(await renderer.llmsTxt(), /\/scrubbing-grids-uk\)/);
+});
+
+test('the club tier shows its price everywhere a price appears, from one set of inputs', async () => {
+  const { clubQuote, CLUB_PRICING, PLANS, PLAN_COMPARISON } = await import('../src/seo/content.js');
+  assert.equal(CLUB_PRICING.perBoatGbp, 2.5, 'half the £5 individual subscription');
+  assert.deepEqual(clubQuote(50, 40), { perHead: 125, cap: 200, floorApplied: false, capApplied: false, quote: 125 });
+  assert.equal(clubQuote(15, 20).quote, 60, 'small clubs pay the floor');
+  assert.equal(clubQuote(200, 40).quote, 200, 'the cap holds the price to a third of the hours saved');
+  assert.equal(clubQuote(0, 0).quote, 60, 'no inputs still quotes the floor');
+  assert.equal(PLANS.find((p) => p.id === 'club').price, 'From £60 a year');
+  assert.equal(PLAN_COMPARISON.columns[3], 'Club (from £60 a year)');
+  assert.ok(PLAN_COMPARISON.rows.every((r) => r.length === 5), 'every comparison row has a club cell');
+  const renderer = makeRenderer();
+  const { html } = await renderer.render('/about');
+  assert.match(html, /<th scope="col">Club \(from £60 a year\)<\/th>/);
+  assert.match(html, /how the club tier is priced<\/a>/);
 });

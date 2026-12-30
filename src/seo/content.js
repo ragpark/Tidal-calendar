@@ -175,6 +175,33 @@ export const HOME_FAQ = [
 ];
 
 // Price strip shown on the home page: the category convention is a visible price and a checkout path.
+// Club tier pricing, worked out in the open (website audit D4.2: the one tier without a visible price).
+// Three inputs a treasurer can check: a per-boat rate at half the individual subscription, a floor
+// that covers the support a small club still needs, and a cap so the club keeps most of the volunteer
+// hours the booking saves. clubQuote() is the one place the sum lives; the page, the plans card, the
+// comparison table and the structured data all read from it. Change the inputs here, nowhere else.
+export const CLUB_PRICING = {
+  perBoatGbp: PRICING.subscriberPriceGbp / 2, // £2.50 per boat that dries out in a season
+  floorGbp: 60, // the smallest club still gets a page, a calendar and support
+  volunteerHourGbp: 15, // the lower bound of what a club would pay for the admin hours
+  shareOfSaving: 1 / 3, // the club keeps two thirds of the hours saved
+  introSeasons: 1, // first season at the floor price in return for a named quote
+  examples: [
+    { label: 'Small river club', boats: 15, hoursSaved: 20 },
+    { label: 'Typical estuary club', boats: 50, hoursSaved: 40 },
+    { label: 'Large harbour club', boats: 120, hoursSaved: 60 },
+  ],
+};
+
+/** The annual club price for `boats` drying boats and `hoursSaved` volunteer admin hours a season. */
+export const clubQuote = (boats, hoursSaved) => {
+  const perHead = Math.round(CLUB_PRICING.perBoatGbp * Number(boats || 0));
+  const cap = Math.round(Number(hoursSaved || 0) * CLUB_PRICING.volunteerHourGbp * CLUB_PRICING.shareOfSaving);
+  const quote = Math.max(CLUB_PRICING.floorGbp, Math.min(perHead, cap || perHead));
+  return { perHead, cap, floorApplied: perHead < CLUB_PRICING.floorGbp, capApplied: cap > 0 && cap < perHead, quote };
+};
+export const CLUB_PRICE_FROM_LABEL = `From £${CLUB_PRICING.floorGbp} a year`;
+
 export const PLANS = [
   {
     id: 'free',
@@ -199,8 +226,8 @@ export const PLANS = [
   {
     id: 'club',
     name: 'Sailing clubs',
-    price: 'Set up by email',
-    period: 'No fixed club price yet',
+    price: CLUB_PRICE_FROM_LABEL,
+    period: `£${CLUB_PRICING.perBoatGbp.toFixed(2)} per boat that dries out, quote by email`,
     points: ['Publish scrub windows aligned to the tide', 'Members book posts or grid slots online', 'Admin approves, the diary retires'],
     ctaLabel: 'How the club tier works',
     ctaHref: '/clubs',
@@ -208,18 +235,18 @@ export const PLANS = [
 ];
 
 // Feature comparison under the plans (website audit D4.B): the three personal tiers side by side.
-// Values are plain words or ticks; the club tier is set up by email and is described on /clubs.
+// Values are plain words or ticks; the club column is the club licence, priced on /clubs.
 export const PLAN_COMPARISON = {
-  columns: ['Guest', 'Signed-in (free)', `Subscriber (${PRICING.priceLabel})`],
+  columns: ['Guest', 'Signed-in (free)', `Subscriber (${PRICING.priceLabel})`, `Club (from £${CLUB_PRICING.floorGbp} a year)`],
   rows: [
-    ['Official Admiralty tides', 'Next 7 days', 'Next 7 days', 'Whole year'],
-    ['Monthly calendar with scrubbing mornings flagged', 'Yes', 'Yes', 'Yes, all 365 days'],
-    ['Every UK tide station', 'Yes', 'Yes', 'Yes'],
-    ['Home port saved across devices', 'This browser only', 'Yes', 'Yes'],
-    ['Maintenance log and email reminders', 'No', 'Yes', 'Yes'],
-    ['Book club scrub windows', 'No', 'Yes', 'Yes'],
-    ['PDF tide booklet for your port', 'No', 'No', 'Yes'],
-    ['Card needed', 'No', 'No', 'Once a year, by Stripe'],
+    ['Official Admiralty tides', 'Next 7 days', 'Next 7 days', 'Whole year', 'Next 7 days for every member'],
+    ['Monthly calendar with scrubbing mornings flagged', 'Yes', 'Yes', 'Yes, all 365 days', 'Yes, at the club\'s home station'],
+    ['Every UK tide station', 'Yes', 'Yes', 'Yes', 'Yes'],
+    ['Home port saved across devices', 'This browser only', 'Yes', 'Yes', 'Yes'],
+    ['Maintenance log and email reminders', 'No', 'Yes', 'Yes', 'Yes, for every member'],
+    ['Book club scrub windows', 'No', 'Yes', 'Yes', 'Publish them, approve bookings'],
+    ['PDF tide booklet for your port', 'No', 'No', 'Yes', 'No'],
+    ['Card needed', 'No', 'No', 'Once a year, by Stripe', 'One invoice a year'],
   ],
 };
 
@@ -279,15 +306,24 @@ export const CLUBS_PAGE = {
     'Keeping the diary in the clubhouse and answering the same emails each spring.',
     'Working out who asked first for the only good morning in March.',
   ],
-  pricingHeading: 'What it costs',
-  pricing: 'There is no fixed club price yet. Clubs are set up by email: tell us how many posts or grid slots you have and roughly how many members scrub off, and we will set the club up with you. Members use their free accounts to book.',
+  pricingHeading: 'What it costs, and how the price is worked out',
+  pricing: `From £${CLUB_PRICING.floorGbp} a year. The price is a sum, not a negotiation, so you can run it before you write to us. Members book on their free accounts; nothing is charged per booking.`,
+  pricingMethod: [
+    `£${CLUB_PRICING.perBoatGbp.toFixed(2)} a year for each boat that dries out at the club in a season: half the £${PRICING.subscriberPriceGbp} individual subscription, because a club licence covers everyone at once.`,
+    `A floor of £${CLUB_PRICING.floorGbp} a year: the smallest club still gets its own page, calendar and support.`,
+    `A cap at a third of what the booking saves: count the volunteer hours a season spent taking grid bookings by phone, text and clipboard, value them at £${CLUB_PRICING.volunteerHourGbp} an hour, and the club keeps two thirds of that saving.`,
+  ],
+  pricingExamplesCaption: 'Worked examples. Your quote uses your own boat count and your own estimate of the hours.',
+  pricingTerms: 'Every member gets a signed-in account, one invoice a year, and the club can stop at the end of any season.',
+  pricingIntro: `First season at the floor price, £${CLUB_PRICING.floorGbp}, for any club that gives us a named quote for this site in return.`,
   faqs: [
     ['Does the club need its own tide data?', 'No. The club picks its home tide station and BoatScrubCalendar supplies the UK Hydrographic Office predictions. The scrubbing mornings are flagged automatically.'],
     ['Can the admin publish a window on any date?', 'Yes. The calendar highlights the mornings with a high water between 06:30 and 09:00, but the admin can publish a window on any date and set its own start time, duration and capacity.'],
     ['How do members join the club on the site?', 'A member creates a free account and requests to join the club, or the admin sends an invite by email. The admin approves requests from the club dashboard.'],
+    ['What does it cost the club?', `From £${CLUB_PRICING.floorGbp} a year, worked out as £${CLUB_PRICING.perBoatGbp.toFixed(2)} for each boat that dries out at the club in a season, with a floor of £${CLUB_PRICING.floorGbp} and a cap at a third of the volunteer hours the booking saves. A club of 50 drying boats pays £${clubQuote(50, 40).quote} a year. Email the boat count and you get the quote with its working within two days.`],
     ['What does it cost members?', 'Nothing. Booking a club scrub window works on a free account. The £5-a-year subscription is a separate, optional upgrade for year-long official tides and the PDF booklet.'],
     ['We already use race-planning software. Does this replace it?', 'No. Race software schedules racing; BoatScrubCalendar schedules time on the grid or posts around the tide. The two sit side by side.'],
   ],
   ctaHeading: 'Set up your club',
-  ctaLine: 'Email us with the number of posts or grid slots and a rough member count. Setting up takes one exchange of emails.',
+  ctaLine: 'Email us with how many boats use your grid or posts in a season and roughly how many hours a year go on taking bookings. You get a quote showing its working within two days, and setting up takes one exchange of emails.',
 };

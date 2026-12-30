@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ScrubAdvisorChatbot from './chatbot/ScrubAdvisorChatbot';
 import { parseRoute, pathForPage, stationPath, SITE_NAME } from './seo/routes';
 import { SEED_STATIONS, normalizeStationList } from './seo/stations';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, CONTACT_EMAIL, EDITORIAL_PROCESS, editorialReviewer, OPERATOR, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, USER_PROOF, siteAuthor } from './seo/content';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PRICE_FROM_LABEL, CLUB_PRICING, CLUB_PROOF, CONTACT_EMAIL, EDITORIAL_PROCESS, editorialReviewer, OPERATOR, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, TESTIMONIALS, USER_PROOF, siteAuthor } from './seo/content';
 import { analytics } from '@heycatch/sdk';
 
 const planForAccount = (account) => {
@@ -33,7 +33,7 @@ const PlanBadge = ({ text }) => (
 const PlanComparisonTable = () => (
   <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginTop: '16px' }}>
     <table style={{ width: '100%', minWidth: '480px', borderCollapse: 'collapse', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '12px', overflow: 'hidden', fontSize: '14px', fontFamily: "'Outfit', sans-serif", color: '#1e293b', textAlign: 'left' }}>
-      <caption style={{ captionSide: 'top', textAlign: 'left', fontSize: '14px', color: '#334155', padding: '0 0 8px' }}>What each tier includes. Sailing clubs are set up by email: <a href="/clubs" style={{ color: '#0284c7' }}>how the club tier works</a>.</caption>
+      <caption style={{ captionSide: 'top', textAlign: 'left', fontSize: '14px', color: '#334155', padding: '0 0 8px' }}>What each tier includes. The club price is worked out in the open: <a href="/clubs#club-pricing" style={{ color: '#0284c7' }}>how the club tier works</a>.</caption>
       <thead>
         <tr>
           <th scope="col" style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', background: '#f1f5f9' }} />
@@ -2570,7 +2570,7 @@ export default function TidalCalendarApp() {
                   points: [
                     'Publish your scrub windows against the real tide; members see which mornings are free and book them.',
                     'Define your scrubbing posts or grid, manage bookings and invites, and stop being the diary.',
-                    'No fixed club price yet: tell us how many posts and members you have.',
+                    `${CLUB_PRICE_FROM_LABEL}: £${CLUB_PRICING.perBoatGbp.toFixed(2)} per boat that dries out, with the working shown on the clubs page.`,
                   ],
                   ctaLabel: 'Email us about your club',
                   ctaAction: () => {

@@ -9,7 +9,7 @@
 
 import { SEED_STATIONS, normalizeStationList } from './stations.js';
 import { SITE_NAME, SITE_ORIGIN, normalizePathname, parseRoute, pathForPage, slugify, stationPath } from './routes.js';
-import { CLUBS_PAGE, CLUB_PITCH, CLUB_PROOF, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, EDITORIAL_PROCESS, editorialReviewer, HOME_FAQ, OPERATOR, ORG_AUTHOR_SLUG, siteAuthor, ORGANIZATION, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, SCRUBBING_GRIDS_PAGE, TESTIMONIALS, USER_PROOF } from './content.js';
+import { CLUBS_PAGE, CLUB_PITCH, CLUB_PRICING, CLUB_PROOF, clubQuote, COMPARISONS, CONTACT_EMAIL, CONTENT_LAST_UPDATED, EDITORIAL_PROCESS, editorialReviewer, HOME_FAQ, OPERATOR, ORG_AUTHOR_SLUG, siteAuthor, ORGANIZATION, PLANS, PLAN_COMPARISON, POSITIONING, PRICING, PRODUCT_SHOT, SCRUBBING_GRIDS_PAGE, TESTIMONIALS, USER_PROOF } from './content.js';
 import { createImageProbe, decorateArticleImages } from './imageMeta.js';
 
 const DEFAULT_DESCRIPTION = 'Find the best tide windows to scrub your boat. UK tide times for every Admiralty station, a monthly tide calendar and a boat scrubbing day planner built for UK boat owners.';
@@ -357,7 +357,7 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
   // Guest, signed-in and subscriber side by side (D4.B). Clubs are set up by email and live on /clubs.
   const planComparisonTable = () => `
 <div class="pr-scroll"><table class="pr-table pr-tiers">
-  <caption>What each tier includes. Sailing clubs are set up by email: <a href="/clubs">how the club tier works</a>.</caption>
+  <caption>What each tier includes. The club price is worked out in the open: <a href="/clubs#club-pricing">how the club tier is priced</a>.</caption>
   <thead><tr><th scope="col"></th>${PLAN_COMPARISON.columns.map((c, i) => `<th scope="col"${i === 2 ? ' class="pr-tier-featured"' : ''}>${escapeHtml(c)}</th>`).join('')}</tr></thead>
   <tbody>${PLAN_COMPARISON.rows.map(([k, ...cells]) => `<tr><th scope="row">${escapeHtml(k)}</th>${cells.map((c, i) => `<td${i === 2 ? ' class="pr-tier-featured"' : ''}>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>
 </table></div>`;
@@ -751,6 +751,14 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
       <section id="club-pricing">
         <h2>${escapeHtml(c.pricingHeading)}</h2>
         <p>${escapeHtml(c.pricing)}</p>
+        <ol>${c.pricingMethod.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ol>
+        <div class="pr-scroll"><table class="pr-table pr-club-quotes">
+          <caption>${escapeHtml(c.pricingExamplesCaption)}</caption>
+          <thead><tr><th scope="col">Club</th><th scope="col">Boats that dry out</th><th scope="col">Admin hours saved a season</th><th scope="col">Per-boat sum</th><th scope="col">Cap from hours saved</th><th scope="col">Price a year</th></tr></thead>
+          <tbody>${CLUB_PRICING.examples.map((ex) => { const q = clubQuote(ex.boats, ex.hoursSaved); return `<tr><th scope="row">${escapeHtml(ex.label)}</th><td>${ex.boats}</td><td>${ex.hoursSaved}</td><td>£${q.perHead}${q.floorApplied ? ' (below the floor)' : ''}</td><td>£${q.cap}</td><td><strong>£${q.quote}</strong></td></tr>`; }).join('')}</tbody>
+        </table></div>
+        <p>${escapeHtml(c.pricingTerms)}</p>
+        <p>${escapeHtml(c.pricingIntro)}</p>
       </section>
       <section>
         <h2>Questions clubs ask</h2>
@@ -779,6 +787,19 @@ export const createSeoRenderer = ({ fetchStations, fetchTidalEvents, fetchBlogPo
           provider: { '@id': ORG_ID },
           audience: { '@type': 'Audience', audienceType: 'Sailing clubs and boat clubs with scrubbing posts or a grid' },
           description: c.lead,
+          offers: {
+            '@type': 'Offer',
+            url: `${SITE_ORIGIN}${path}#club-pricing`,
+            priceCurrency: 'GBP',
+            priceSpecification: {
+              '@type': 'UnitPriceSpecification',
+              priceCurrency: 'GBP',
+              minPrice: CLUB_PRICING.floorGbp,
+              maxPrice: clubQuote(CLUB_PRICING.examples.at(-1).boats, CLUB_PRICING.examples.at(-1).hoursSaved).quote,
+              unitText: 'per club per year',
+              description: `£${CLUB_PRICING.perBoatGbp.toFixed(2)} per boat that dries out in a season, floor £${CLUB_PRICING.floorGbp}, capped at a third of the volunteer hours saved.`,
+            },
+          },
         }),
         jsonLd({
           '@context': 'https://schema.org',
