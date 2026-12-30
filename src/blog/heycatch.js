@@ -6,6 +6,7 @@
 
 import sanitizeHtml from 'sanitize-html';
 import { applyArticleOverrides } from './overrides.js';
+import { structurePlan } from './variety.js';
 import { answerFirst } from './answers.js';
 
 export const HEYCATCH_API_BASE = 'https://api.heycatch.ai/v1';
@@ -55,7 +56,7 @@ const escapeHtml = (value = '') => String(value)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /**
- * Read every `<h2 id="…">` except `id="faq"` from sanitised HTML, in order.
+ * Read every `<h2 id="…">` except `id="faq"` and `id="in-short"` from sanitised HTML, in order.
  * The Key takeaways heading carries no id and is therefore never listed.
  */
 export const extractTableOfContents = (sanitisedHtml = '') => {
@@ -66,7 +67,7 @@ export const extractTableOfContents = (sanitisedHtml = '') => {
     const idMatch = /\bid="([^"]+)"/i.exec(match[1]);
     if (!idMatch) continue;
     const id = idMatch[1];
-    if (id === 'faq') continue;
+    if (id === 'faq' || id === 'in-short') continue;
     const text = stripTags(match[2]);
     if (text) entries.push({ id, text });
   }
@@ -84,9 +85,24 @@ export const renderTableOfContents = (entries = []) => {
  * Insert the table of contents right after the Key takeaways list when the article has one,
  * otherwise above the content. Returns the HTML with the TOC embedded.
  */
-export const insertTableOfContents = (sanitisedHtml = '') => {
-  const toc = renderTableOfContents(extractTableOfContents(sanitisedHtml));
+export const renderInlineTableOfContents = (entries = []) => {
+  if (!entries.length) return '';
+  return `<p class="blog-toc blog-toc-inline"><strong>In this article:</strong> ${entries
+    .map((e) => `<a href="#${escapeHtml(e.id)}">${escapeHtml(e.text)}</a>`)
+    .join(' · ')}</p>`;
+};
+
+/**
+ * `style` is the article's structure plan (src/blog/variety.js): 'list' is the headed list,
+ * 'inline' a one-line run of links with no heading, 'none' no table of contents at all.
+ */
+export const insertTableOfContents = (sanitisedHtml = '', { style = 'list' } = {}) => {
+  if (style === 'none') return sanitisedHtml;
+  const entries = extractTableOfContents(sanitisedHtml);
+  const toc = style === 'inline' ? renderInlineTableOfContents(entries) : renderTableOfContents(entries);
   if (!toc) return sanitisedHtml;
+  // Never ahead of the answer-first standfirst: the answer stays the first thing on the page.
+  const standfirst = /^\s*<p class="standfirst">[\s\S]*?<\/p>\s*/i.exec(sanitisedHtml);
   const takeaways = /<h2\b[^>]*>\s*Key takeaways\s*<\/h2>/i.exec(sanitisedHtml);
   if (takeaways) {
     const after = sanitisedHtml.slice(takeaways.index + takeaways[0].length);
@@ -96,6 +112,7 @@ export const insertTableOfContents = (sanitisedHtml = '') => {
       return `${sanitisedHtml.slice(0, cut)}\n${toc}\n${sanitisedHtml.slice(cut)}`;
     }
   }
+  if (standfirst) return `${standfirst[0].trimEnd()}\n${toc}\n${sanitisedHtml.slice(standfirst[0].length)}`;
   return `${toc}\n${sanitisedHtml}`;
 };
 
@@ -153,7 +170,7 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
     const sanitised = sanitizeArticleHtml(answerFirst(a.slug || slug, applyArticleOverrides(a.slug || slug, a.content_html || ''), { logger }));
     return {
       ...normaliseSummary(a),
-      contentHtml: insertTableOfContents(sanitised),
+      contentHtml: insertTableOfContents(sanitised, { style: structurePlan(a.slug || slug).toc }),
       tableOfContents: extractTableOfContents(sanitised),
       jsonLd: a.jsonLd && typeof a.jsonLd === 'object' && Object.keys(a.jsonLd).length ? a.jsonLd : null,
       dir: isRtlLanguage(a.language) ? 'rtl' : null,

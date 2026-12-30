@@ -251,6 +251,18 @@ role ("the BoatScrubCalendar editor"), not a person.
 of phrases the article generator repeats across the corpus (the 06:30 to 09:00 window and friends),
 chosen from the slug so a given article always reads the same way.
 
+## Article structure varies across the corpus
+
+The article generator gave every piece the same shape: "Key takeaways" list, table of contents,
+seven to nine question-shaped h2s, "FAQ" last (SEO audit finding a_ai_slop). `src/blog/variety.js`
+decides each article's shape from its slug at read time: whether the takeaways stay at the top, close
+the piece as "In short" or are dropped (the standfirst already answers); whether the questions section
+sits at the end, after the second section, or is folded into bold-lead paragraphs; whether question
+headings are rewritten as statements (only where a rule makes grammatical sense); and whether the table
+of contents is a headed list, one inline line, or absent. A given article always renders the same way.
+Pieces without the template blocks (the site's own hand-edited articles) are left untouched. Nothing
+the author wrote is removed except the takeaways list, which repeats the standfirst.
+
 ## Blog (HeyCatch)
 
 Articles are written by HeyCatch and read live from its API. The HeyCatch project that held the

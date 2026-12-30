@@ -10,6 +10,7 @@
 // Keep the list short and remove a slug's rules once the article has been corrected at source.
 
 import { readFileSync } from 'node:fs';
+import { slugHash, varyStructure } from './variety.js';
 
 const articleFile = (name) => readFileSync(new URL(`./articles/${name}`, import.meta.url), 'utf8');
 
@@ -93,12 +94,6 @@ const PHRASE_VARIANTS = [
   [/when high water falls between/g, ['when high water lands between', 'with high water anywhere between', 'when the tide tops out between']],
 ];
 
-const slugHash = (slug = '') => {
-  let h = 0;
-  for (const ch of String(slug)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
-};
-
 export const varyRepeatedPhrases = (slug, html = '') => {
   const base = slugHash(slug);
   return PHRASE_VARIANTS.reduce((out, [find, variants], i) => out.replace(find, variants[slugHash(`${base}:${i}`) % variants.length]), String(html));
@@ -106,7 +101,7 @@ export const varyRepeatedPhrases = (slug, html = '') => {
 
 export const applyArticleOverrides = (slug, html = '') => {
   const rules = ARTICLE_OVERRIDES[slug];
-  if (!rules || !html) return varyRepeatedPhrases(slug, html);
+  if (!rules || !html) return varyStructure(slug, varyRepeatedPhrases(slug, html));
   let out = String(html);
   for (const rule of rules) {
     if (Array.isArray(rule)) {
@@ -118,5 +113,5 @@ export const applyArticleOverrides = (slug, html = '') => {
     const matches = rule.when instanceof RegExp ? rule.when.test(out) : out.includes(rule.when);
     if (matches) out = rule.replaceWith;
   }
-  return varyRepeatedPhrases(slug, out);
+  return varyStructure(slug, varyRepeatedPhrases(slug, out));
 };

@@ -7,6 +7,7 @@ import {
   isRtlLanguage,
   sanitizeArticleHtml,
 } from '../src/blog/heycatch.js';
+import { structurePlan, varyStructure, statementHeading } from '../src/blog/variety.js';
 
 const article = (overrides = {}) => ({
   id: 'a1',
@@ -202,7 +203,11 @@ test('a HeyCatch article opens with its answer-first standfirst, class intact, a
   const blog = createHeyCatchBlog({ apiKey: 'hck_lv_test', fetch: fetchImpl, logger: quiet });
   const got = await blog.getArticle(slug);
   assert.match(got.contentHtml, /^<p class="standfirst">Burnham-on-Sea tide tables often show two high waters per tide/);
-  assert.ok(got.contentHtml.indexOf('class="standfirst"') < got.contentHtml.indexOf('Key takeaways'));
+  // The structure plan may keep the list at the top, move it to the end as "In short", or drop it.
+  const plan = structurePlan(slug);
+  if (plan.takeaways === 'top') assert.ok(got.contentHtml.indexOf('class="standfirst"') < got.contentHtml.indexOf('Key takeaways'));
+  else if (plan.takeaways === 'end') assert.match(got.contentHtml, /<h2 id="in-short">In short<\/h2>/);
+  else assert.doesNotMatch(got.contentHtml, /Key takeaways/);
   assert.equal((got.contentHtml.match(/standfirst/g) || []).length, 1);
 });
 
@@ -247,7 +252,60 @@ test('loadArticleArchive reads the committed backup and skips what is not an art
   const grid = await blog.getArticle('what-is-a-scrubbing-grid');
   assert.equal(grid.source, 'heycatch');
   assert.match(grid.contentHtml, /^<p class="standfirst">/);
-  assert.match(grid.contentHtml, /class="blog-toc"/);
+  if (structurePlan('what-is-a-scrubbing-grid').toc !== 'none') assert.match(grid.contentHtml, /class="blog-toc/);
   assert.equal(grid.jsonLd['@type'], 'BlogPosting');
   assert.equal((await blog.listArticles()).length, 23);
+});
+
+const TEMPLATE = '<h2>Key takeaways</h2><ul><li>One.</li></ul><h2 id="a">What is a tidal grid?</h2><p>A.</p><h2 id="b">How do you book a slot?</h2><p>B.</p><h2 id="c">How does the tide curve affect it?</h2><p>C.</p><h2 id="faq">FAQ</h2><h3>Is it safe?</h3><p>Yes.</p><h3>How long?</h3><p>Hours.</p>';
+const slugWith = (want) => {
+  for (let i = 0; i < 5000; i++) {
+    const slug = `piece-${i}`;
+    const plan = structurePlan(slug);
+    if (Object.entries(want).every(([k, v]) => plan[k] === v)) return slug;
+  }
+  throw new Error('no slug matches');
+};
+
+test('the structure plan varies the corpus: takeaways, FAQ position and heading shape differ by slug', () => {
+  const shapes = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((s) => JSON.stringify(structurePlan(`slug-${s}`))));
+  assert.ok(shapes.size >= 4, 'eight slugs give at least four different shapes');
+  assert.deepEqual(structurePlan('same'), structurePlan('same'), 'a slug always gets the same shape');
+
+  const top = varyStructure(slugWith({ takeaways: 'top', faq: 'end', headings: 'questions' }), TEMPLATE);
+  assert.equal(top, TEMPLATE, 'the original shape survives for part of the corpus');
+
+  const dropped = varyStructure(slugWith({ takeaways: 'drop', faq: 'fold', headings: 'statements' }), TEMPLATE);
+  assert.doesNotMatch(dropped, /Key takeaways/);
+  assert.doesNotMatch(dropped, /<h2[^>]*>FAQ<\/h2>/, 'folded questions lose the FAQ heading');
+  assert.match(dropped, /<p><strong>Is it safe\?<\/strong> Yes\.<\/p>/, 'the questions and answers stay on the page');
+  assert.match(dropped, /<h2 id="a">A tidal grid<\/h2>/);
+  assert.match(dropped, /<h2 id="b">How to book a slot<\/h2>/);
+  assert.match(dropped, /<h2 id="c">How the tide curve affects it<\/h2>/);
+  assert.doesNotMatch(dropped, /<h2[^>]*>[^<]*\?<\/h2>/, 'no question-shaped h2 remains');
+
+  const ended = varyStructure(slugWith({ takeaways: 'end', faq: 'mid' }), TEMPLATE);
+  assert.match(ended, /<h2 id="in-short">In short<\/h2><ul><li>One\.<\/li><\/ul>$/, 'takeaways close the piece as In short');
+  const faqAt = ended.indexOf('Questions owners ask at this point');
+  assert.ok(faqAt > ended.indexOf('id="b"') && faqAt < ended.indexOf('id="c"'), 'the questions sit after the second section');
+  assert.equal((ended.match(/<li>One\.<\/li>/g) || []).length, 1, 'nothing is duplicated');
+
+  const own = '<p class="standfirst">Own piece.</p><h2>Why does it matter?</h2><p>Because.</p>';
+  assert.equal(varyStructure(slugWith({ headings: 'statements' }), own), own, 'hand-written pieces without the template blocks are left alone');
+});
+
+test('question headings become statements only where the rewrite is grammatical', () => {
+  assert.equal(statementHeading('What does the Greenock tide calendar tell you?'), 'What the Greenock tide calendar tells you');
+  assert.equal(statementHeading('Why does Poole Harbour have a double high water?'), 'Why Poole Harbour has a double high water');
+  assert.equal(statementHeading('How accurate are tide predictions?'), 'How accurate tide predictions are');
+  assert.equal(statementHeading('Which tide tools cover Greenock?'), 'The tide tools that cover Greenock');
+  assert.equal(statementHeading('What is chart datum and how is it set?'), 'What is chart datum and how is it set?', 'unmatched headings stay as they are');
+});
+
+test('the table of contents never sits ahead of the standfirst', () => {
+  const html = '<p class="standfirst">Answer first.</p><p>Intro.</p><h2 id="one">One</h2><p>x</p>';
+  const out = insertTableOfContents(html, { style: 'inline' });
+  assert.ok(out.startsWith('<p class="standfirst">Answer first.</p>'));
+  assert.match(out, /blog-toc-inline/);
+  assert.equal(insertTableOfContents(html, { style: 'none' }), html);
 });
