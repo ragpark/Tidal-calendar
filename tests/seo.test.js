@@ -361,7 +361,7 @@ test('clubs page is static, indexable, sells tide-aligned booking and carries Se
   assert.match(html, /<th scope="row">Typical estuary club<\/th><td>50<\/td><td>40<\/td><td>£125<\/td><td>£200<\/td><td><strong>£125<\/strong><\/td>/);
   assert.match(html, /<td>£38 \(below the floor\)<\/td><td>£100<\/td><td><strong>£60<\/strong><\/td>/, 'the floor shows its working');
   assert.match(html, /"minPrice":60,"maxPrice":300,"unitText":"per club per year"/);
-  assert.match(html, /"name":"What does the club cost\?"/, 'the price is in the FAQ schema too');
+  assert.match(html, /"name":"What does it cost the club\?"/, 'the price is in the FAQ schema too');
   assert.equal(parseRoute('/for-clubs').page, 'clubs');
   assert.equal(parseRoute('/clubs/').page, 'clubs', 'trailing slash is canonicalised by the server middleware');
   assert.equal((await renderer.render('/for-clubs')).redirectTo, '/clubs', 'aliases redirect to the one indexable URL');

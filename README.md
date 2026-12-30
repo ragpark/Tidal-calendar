@@ -263,6 +263,14 @@ of contents is a headed list, one inline line, or absent. A given article always
 Pieces without the template blocks (the site's own hand-edited articles) are left untouched. Nothing
 the author wrote is removed except the takeaways list, which repeats the standfirst.
 
+## Club tier pricing
+
+The club price is a published sum, not a quote behind a mailbox: `CLUB_PRICING` and `clubQuote()` in
+`src/seo/content.js` hold the inputs (per-boat rate at half the individual subscription, a floor, a cap
+at a third of the volunteer hours saved) and the worked examples. The clubs page, the plans card, the
+comparison table's club column and the Service schema's price range all read from them, so a change
+to the rate, floor or hour value is one edit.
+
 ## Blog (HeyCatch)
 
 Articles are written by HeyCatch and read live from its API. The HeyCatch project that held the
