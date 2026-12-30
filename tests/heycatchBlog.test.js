@@ -205,3 +205,49 @@ test('a HeyCatch article opens with its answer-first standfirst, class intact, a
   assert.ok(got.contentHtml.indexOf('class="standfirst"') < got.contentHtml.indexOf('Key takeaways'));
   assert.equal((got.contentHtml.match(/standfirst/g) || []).length, 1);
 });
+
+test('archived articles fill in what the live API lacks, and the live copy wins per slug', async () => {
+  const archive = [
+    { id: 'a1', slug: 'grid-mornings', title: 'Archived title', meta_description: 'old', published_at: '2026-10-01T00:00:00Z', content_html: '<h2>Key takeaways</h2><ul><li>Old</li></ul><p>Archived body</p>' },
+    { id: 'a2', slug: 'only-in-archive', title: 'Only in the archive', meta_description: 'A piece the API no longer has.', published_at: '2026-09-01T00:00:00Z', read_time: 4, content_html: '<h2>Key takeaways</h2><ul><li>Point</li></ul><h2>Section</h2><p>Body <script>alert(1)</script></p>' },
+  ];
+  const live = { id: 'h1', slug: 'grid-mornings', title: 'Live title', meta_description: 'new', published_at: '2026-10-20T00:00:00Z', content_html: '<p>Live body</p>' };
+  const fetchImpl = async (url) => {
+    if (url.includes('/articles/grid-mornings')) return jsonResponse(200, { article: live });
+    if (url.includes('/articles/only-in-archive')) return jsonResponse(404, { code: 'NOT_FOUND' });
+    return jsonResponse(200, { articles: [live], total: 1 });
+  };
+  const blog = createHeyCatchBlog({ apiKey: 'hck_lv_test', fetch: fetchImpl, logger: quiet, archive });
+  const list = await blog.listArticles();
+  assert.deepEqual(list.map((a) => [a.slug, a.title, a.source]), [['grid-mornings', 'Live title', 'heycatch'], ['only-in-archive', 'Only in the archive', 'heycatch']]);
+  assert.equal(await blog.countArticles(), 2);
+  assert.equal((await blog.getArticle('grid-mornings')).title, 'Live title');
+  const archived = await blog.getArticle('only-in-archive');
+  assert.equal(archived.title, 'Only in the archive');
+  assert.equal(archived.readTime, 4);
+  assert.doesNotMatch(archived.contentHtml, /<script/, 'archived HTML is sanitised like live HTML');
+  assert.equal(await blog.getArticle('missing-everywhere'), null);
+
+  // No key at all: the archive still serves.
+  const offline = createHeyCatchBlog({ apiKey: '', logger: quiet, archive });
+  assert.equal((await offline.listArticles()).length, 2);
+  assert.equal((await offline.getArticle('grid-mornings')).title, 'Archived title');
+});
+
+test('loadArticleArchive reads the committed backup and skips what is not an article', async () => {
+  const { loadArticleArchive } = await import('../src/blog/archive.js');
+  const articles = loadArticleArchive(new URL('../content/heycatch-articles-backup', import.meta.url).pathname, { logger: quiet });
+  assert.equal(articles.length, 23);
+  assert.ok(articles.every((a) => a.slug && a.title && a.content_html));
+  assert.ok(articles.some((a) => a.slug === 'what-is-a-scrubbing-grid'));
+  assert.deepEqual(loadArticleArchive('/nonexistent/dir'), []);
+
+  // A real archived article goes through the same pipeline as a live one: answer first, TOC, JSON-LD.
+  const blog = createHeyCatchBlog({ apiKey: '', logger: quiet, archive: articles });
+  const grid = await blog.getArticle('what-is-a-scrubbing-grid');
+  assert.equal(grid.source, 'heycatch');
+  assert.match(grid.contentHtml, /^<p class="standfirst">/);
+  assert.match(grid.contentHtml, /class="blog-toc"/);
+  assert.equal(grid.jsonLd['@type'], 'BlogPosting');
+  assert.equal((await blog.listArticles()).length, 23);
+});

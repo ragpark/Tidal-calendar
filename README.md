@@ -238,7 +238,11 @@ HeyCatch is installed per [heycatch.ai/agents.md](https://heycatch.ai/agents.md)
 
 ## Blog (HeyCatch)
 
-Articles are written by HeyCatch and read live from its API, following
+Articles are written by HeyCatch and read live from its API. The HeyCatch project that held the
+first 23 articles was deleted on 2026-12-30; their last API copies live in
+`content/heycatch-articles-backup/<slug>.json` and `src/blog/archive.js` serves them through the
+same pipeline as a live article (a live article with the same slug wins, so re-importing them into
+HeyCatch needs no code change). Articles are read live from the API, following
 [heycatch.ai/blog-agents.md](https://heycatch.ai/blog-agents.md):
 
 - Set `HEYCATCH_API_KEY` (the publishable `hck_lv_…` blog key) in the environment. It is sent as

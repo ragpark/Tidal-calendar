@@ -17,6 +17,7 @@ import { webpVariant } from './src/seo/imageMeta.js';
 import { analytics } from '@heycatch/sdk';
 import { HEYCATCH_PROJECT_KEY } from './src/analytics/config.js';
 import { createHeyCatchBlog } from './src/blog/heycatch.js';
+import { loadArticleArchive } from './src/blog/archive.js';
 import { applyArticleOverrides } from './src/blog/overrides.js';
 import { answerFirst } from './src/blog/answers.js';
 import { normalizePathname, parseRoute } from './src/seo/routes.js';
@@ -37,10 +38,14 @@ analytics.init({ projectKey: HEYCATCH_PROJECT_KEY });
 
 // HeyCatch-written blog articles, read live from the API (https://heycatch.ai/blog-agents.md).
 // HEYCATCH_API_KEY is the publishable hck_lv_ blog key; without it the blog shows local posts only.
+// Articles from the deleted HeyCatch project are served from content/heycatch-articles-backup until
+// they exist in the live project again; a live article with the same slug takes precedence.
 const heycatchBlog = createHeyCatchBlog({
   apiKey: process.env.HEYCATCH_API_KEY || '',
   baseUrl: process.env.HEYCATCH_API_BASE || 'https://api.heycatch.ai/v1',
+  archive: loadArticleArchive(path.join(__dirname, 'content', 'heycatch-articles-backup')),
 });
+if (heycatchBlog.archivedCount) console.log(`Blog: ${heycatchBlog.archivedCount} archived HeyCatch articles available as a fallback.`);
 if (!process.env.HEYCATCH_API_KEY) {
   console.warn('WARNING: HEYCATCH_API_KEY is not set; /blog will list local posts only.');
 }

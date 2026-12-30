@@ -139,12 +139,34 @@ const normaliseSummary = (a) => ({
  * @param {object} opts
  * @param {string} opts.apiKey      the hck_lv_ publishable blog key (HEYCATCH_API_KEY)
  * @param {string} [opts.baseUrl]   API base, default https://api.heycatch.ai/v1
+ * @param {Array<object>} [opts.archive]  archived API-shaped articles served when the API lacks the slug (see archive.js)
  * @param {Function} [opts.fetch]   fetch implementation (tests)
  * @param {number} [opts.ttlMs]     cache lifetime, 60-300 s per the guide (default 120 s)
  */
-export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch: fetchImpl = globalThis.fetch, ttlMs = 120 * 1000, logger = console, timeoutMs = 8000 } = {}) => {
+export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch: fetchImpl = globalThis.fetch, ttlMs = 120 * 1000, logger = console, timeoutMs = 8000, archive = [] } = {}) => {
   const cache = createTtlCache();
   const enabled = Boolean(apiKey);
+  const archived = new Map((Array.isArray(archive) ? archive : []).filter((a) => a?.slug).map((a) => [String(a.slug).toLowerCase(), a]));
+
+  /** The full article object the renderer and the API serve, built from a raw API-shaped article. */
+  const buildArticle = (a, slug) => {
+    const sanitised = sanitizeArticleHtml(answerFirst(a.slug || slug, applyArticleOverrides(a.slug || slug, a.content_html || ''), { logger }));
+    return {
+      ...normaliseSummary(a),
+      contentHtml: insertTableOfContents(sanitised),
+      tableOfContents: extractTableOfContents(sanitised),
+      jsonLd: a.jsonLd && typeof a.jsonLd === 'object' && Object.keys(a.jsonLd).length ? a.jsonLd : null,
+      dir: isRtlLanguage(a.language) ? 'rtl' : null,
+    };
+  };
+
+  /** Archived summaries for slugs the live list does not carry; the live article always wins. */
+  const withArchive = (live) => {
+    if (!archived.size) return live;
+    const seen = new Set(live.map((a) => String(a.slug).toLowerCase()));
+    const extra = [...archived.values()].filter((a) => !seen.has(String(a.slug).toLowerCase())).map(normaliseSummary);
+    return extra.length ? [...live, ...extra] : live;
+  };
   const base = String(baseUrl).replace(/\/+$/, '');
   let warnedMissingKey = false;
 
@@ -176,9 +198,11 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
   };
 
   /** All published articles, newest first, following `total` across pages. Never throws. */
-  const listArticles = async () => {
+  const listArticles = async () => withArchive(await listLiveArticles());
+
+  const listLiveArticles = async () => {
     if (!enabled) {
-      if (!warnedMissingKey) { logger.warn('HeyCatch blog: HEYCATCH_API_KEY is not set; the blog shows local posts only.'); warnedMissingKey = true; }
+      if (!warnedMissingKey) { logger.warn(`HeyCatch blog: HEYCATCH_API_KEY is not set; the blog shows ${archived.size ? 'archived and ' : ''}local posts only.`); warnedMissingKey = true; }
       return [];
     }
     const cached = cache.get('list');
@@ -209,7 +233,19 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
 
   /** One article with sanitised `contentHtml` (table of contents embedded). Null when missing. Never throws. */
   const getArticle = async (slug) => {
-    if (!enabled || !slug) return null;
+    if (!slug) return null;
+    const live = await getLiveArticle(slug);
+    if (live) return live;
+    const fromArchive = archived.get(String(slug).toLowerCase());
+    if (!fromArchive) return null;
+    const key = `archive:${slug}`;
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    return cache.set(key, buildArticle(fromArchive, slug), 24 * 60 * 60 * 1000);
+  };
+
+  const getLiveArticle = async (slug) => {
+    if (!enabled) return null;
     const key = `article:${slug}`;
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
@@ -220,16 +256,7 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
         noteError(`article ${slug}`, status, body);
         throw new Error(`article status ${status}`);
       }
-      const a = body.article;
-      const sanitised = sanitizeArticleHtml(answerFirst(a.slug || slug, applyArticleOverrides(a.slug || slug, a.content_html || ''), { logger }));
-      const article = {
-        ...normaliseSummary(a),
-        contentHtml: insertTableOfContents(sanitised),
-        tableOfContents: extractTableOfContents(sanitised),
-        jsonLd: a.jsonLd && typeof a.jsonLd === 'object' && Object.keys(a.jsonLd).length ? a.jsonLd : null,
-        dir: isRtlLanguage(a.language) ? 'rtl' : null,
-      };
-      return cache.set(key, article, ttlMs);
+      return cache.set(key, buildArticle(body.article, slug), ttlMs);
     } catch (err) {
       if (err?.name !== 'Error') logger.warn(`HeyCatch blog: article ${slug} unavailable:`, err.message);
       const stale = cache.stale(key);
@@ -240,5 +267,5 @@ export const createHeyCatchBlog = ({ apiKey, baseUrl = HEYCATCH_API_BASE, fetch:
   /** `total` from a limit=1 list request, for hiding the nav link while empty. */
   const countArticles = async () => (await listArticles()).length;
 
-  return { enabled, listArticles, getArticle, countArticles };
+  return { enabled, listArticles, getArticle, countArticles, archivedCount: archived.size };
 };
